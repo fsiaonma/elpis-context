@@ -1,4 +1,4 @@
-# Static site in docs/ (homepage + gallery). Same pattern as elpis / elpis-demo.
+# Static site in docs/: the home page and the gallery of dossiers.
 # Repository Settings → Pages → Source: GitHub Actions.
 
 name: Deploy docs
