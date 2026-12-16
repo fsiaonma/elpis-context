@@ -1,0 +1,42 @@
+{
+  "name": "elpis-context",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "AI-powered project knowledge intelligence — structured engineering knowledge reports with evidence. Built on Elpis.",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "npm run build && npm run serve",
+    "build": "npm run build:modules && npm run build:web",
+    "build:modules": "tsc -p tsconfig.json",
+    "build:web": "node ./build.js",
+    "serve": "node ./server.js",
+    "test": "npm run build:modules && node --require ./scripts/test-setup.js --test \"dist/**/*.test.js\" \"scripts/**/*.test.js\"",
+    "eval": "node ./scripts/eval.js",
+    "export": "node ./scripts/export.js",
+    "gallery": "node ./scripts/export.js --gallery --all",
+    "translate": "node ./scripts/translate.js",
+    "recheck": "node ./scripts/recheck.js",
+    "dev": "npm run build:modules && concurrently -n tsc,server \"tsc -w -p tsconfig.json --preserveWatchOutput\" \"nodemon --watch dist --delay 1 ./server.js --dev\"",
+    "dev:web": "node ./build.js --dev"
+  },
+  "dependencies": {
+    "@dagrejs/dagre": "^3.1.4",
+    "@fsiaonma/elpis": "^2.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@vue-flow/background": "^1.3.2",
+    "@vue-flow/controls": "^1.1.3",
+    "@vue-flow/core": "^1.48.2",
+    "echarts": "^6.1.0",
+    "force-graph": "^1.52.1",
+    "typescript": "^6.0.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "concurrently": "^9.2.1",
+    "nodemon": "^3.1.9"
+  }
+}

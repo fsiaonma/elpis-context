@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="dark">
+	<title>Elpis Context · Understand the knowledge behind every project</title>
+	<meta name="description" content="Give it a repository, get an engineering knowledge dossier: what the project is, how it is divided, the rules it enforces and why it was built that way. Every item cites the files and lines it rests on. Built on Elpis.">
+	<link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+	<header class="bar">
+		<a class="brand" href="./"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 8 8 15 1 8Z"/><circle cx="8" cy="8" r="2"/></svg>Elpis Context</a>
+		<span class="sp"></span>
+		<nav class="nav">
+			<a class="on" href="./"><span data-l="en">Home</span><span data-l="zh">首页</span></a>
+			<a href="#start"><span data-l="en">Guide</span><span data-l="zh">使用指南</span></a>
+			<a class="keep" href="gallery/"><span data-l="en">Gallery</span><span data-l="zh">画廊</span></a>
+			<a class="keep" href="https://github.com/fsiaonma/elpis-context" rel="noopener noreferrer">GitHub</a>
+			<a href="https://github.com/fsiaonma/elpis" rel="noopener noreferrer">Elpis</a>
+		</nav>
+		<div class="seg" role="group" aria-label="Language / 语言"><button type="button" data-set="en">EN</button><button type="button" data-set="zh">中文</button></div>
+	</header>
+
+	<main class="wrap">
+		<section class="hero">
+			<div class="hero-text">
+				<p class="eyebrow"><i></i><span data-l="en">Open source · MIT · Built on Elpis</span><span data-l="zh">开源 · MIT · 基于 Elpis</span></p>
+				<h1>
+					<span data-l="en">Understand the <em>knowledge</em> behind every project.</span>
+					<span data-l="zh">读懂每个项目<br>背后的<em>知识</em>。</span>
+				</h1>
+				<p class="lead">
+					<span data-l="en">Code shows how. It rarely says what the project is for, which rules it keeps, or why it was built this way. Point Elpis Context at a GitHub repository or a local folder and it writes that down as a dossier, with every item tied to the files and lines it rests on.</span>
+					<span data-l="zh">代码只告诉你“怎么做”，很少告诉你这个项目是做什么的、守着哪些规则、为什么这样设计。给 Elpis Context 一个 GitHub 地址或本地目录，它把这些写成一份档案，每一条都能点开看到所依据的文件和行号。</span>
+				</p>
+				<div class="actions">
+					<a class="btn btn-main" href="gallery/"><span data-l="en">Browse the gallery</span><span data-l="zh">看看画廊</span> <b>→</b></a>
+					<a class="btn" href="#start"><span data-l="en">Run it yourself</span><span data-l="zh">自己跑一份</span></a>
+					<a class="btn" href="https://github.com/fsiaonma/elpis-context" rel="noopener noreferrer">GitHub</a>
+				</div>
+				<div class="install">
+					<code><em>$</em> git clone https://github.com/fsiaonma/elpis-context.git &amp;&amp; cd elpis-context &amp;&amp; npm install &amp;&amp; npm start</code>
+					<button type="button" data-copy="git clone https://github.com/fsiaonma/elpis-context.git && cd elpis-context && npm install && npm start"><span data-l="en">Copy</span><span data-l="zh">复制</span></button>
+				</div>
+			</div>
+
+			<figure class="shot">
+				<a href="gallery/r/vuejs-core/" aria-label="Open the dossier of vuejs/core">
+					<div class="shot-bar"><i></i><i></i><i></i><span>fsiaonma.github.io/elpis-context/gallery/r/vuejs-core/</span></div>
+					<img src="assets/dossier.jpg" width="2880" height="1800" alt="A dossier: the project in one minute, a constellation of knowledge items, and the reading route by section" decoding="async">
+				</a>
+			</figure>
+		</section>
+
+		<section class="section">
+			<div class="head">
+				<p class="kicker"><span data-l="en">Why</span><span data-l="zh">为什么</span></p>
+				<h2><span data-l="en">A summary is easy. One you can check is rare.</span><span data-l="zh">写总结容易，能核对的总结很少。</span></h2>
+				<p>
+					<span data-l="en">Most tools hand you a model's account of the code and ask you to believe it. A dossier is built so that you do not have to.</span>
+					<span data-l="zh">多数工具给你的是模型对代码的一番说法，你只能选择相信。档案的写法，是让你不必相信。</span>
+				</p>
+			</div>
+			<div class="promises">
+				<article class="promise">
+					<b>01</b>
+					<h3><span data-l="en">Evidence under every item</span><span data-l="zh">每一条都有证据</span></h3>
+					<p>
+						<span data-l="en">A model must quote the lines it relies on. A program then checks that the file exists, the lines exist, and the quote is really there. <strong>What fails the check is left out.</strong></span>
+						<span data-l="zh">模型必须引用它依据的代码原文，再由程序检查：文件存在、行号存在、原文确实在那几行里。<strong>没通过检查的不会进档案。</strong></span>
+					</p>
+				</article>
+				<article class="promise">
+					<b>02</b>
+					<h3><span data-l="en">It says how sure it is</span><span data-l="zh">它会说自己有多确定</span></h3>
+					<p>
+						<span data-l="en">Each item carries where it came from and how far to trust it. What a model inferred can never be marked as verified.</span>
+						<span data-l="zh">每一条都标明来源和可信程度。模型推断出来的结论，永远不会被标成“已验证”。</span>
+					</p>
+					<div class="badges">
+						<span class="badge" style="--c:#8fd16f"><i></i>documented</span>
+						<span class="badge" style="--c:#6fb6ff"><i></i>static</span>
+						<span class="badge" style="--c:#e9b872"><i></i>inferred</span>
+						<span class="badge" style="--c:#f0806a"><i></i>needs review</span>
+					</div>
+				</article>
+				<article class="promise">
+					<b>03</b>
+					<h3><span data-l="en">Reading only</span><span data-l="zh">只读，不执行</span></h3>
+					<p>
+						<span data-l="en">Nothing in the analysed repository is run: no scripts, no builds, no installs. <code>.env</code> files, keys and credentials never enter the snapshot, so they reach neither the model nor the dossier.</span>
+						<span data-l="zh">不运行被分析仓库里的任何东西：不跑脚本、不构建、不安装。<code>.env</code>、密钥、凭据文件不进快照，所以既到不了模型，也进不了档案。</span>
+					</p>
+				</article>
+			</div>
+		</section>
+
+		<section class="section">
+			<div class="head">
+				<p class="kicker"><span data-l="en">The dossier</span><span data-l="zh">档案里有什么</span></p>
+				<h2><span data-l="en">Eleven questions a newcomer asks</span><span data-l="zh">新人会问的十一个问题</span></h2>
+				<p>
+					<span data-l="en">One page, read from top to bottom. It opens with the project in one minute, then goes section by section. Filter it, pick items into a Context Pack for your AI assistant, or take the whole thing as Markdown or JSON.</span>
+					<span data-l="zh">一页读到底。开头是“一分钟读懂这个项目”，然后一个章节一个章节往下看。可以筛选，可以把挑中的条目打成 Context Pack 交给 AI 助手，也可以整份导出为 Markdown 或 JSON。</span>
+				</p>
+			</div>
+			<div class="chapters">
+				<article class="chapter" style="--c:#e9b872"><small><i></i>01</small><h3><span data-l="en">Project overview</span><span data-l="zh">项目概览</span></h3><p><span data-l="en">What is this, who is it for, and what does it deliberately not do?</span><span data-l="zh">这是什么、给谁用、刻意不做什么？</span></p></article>
+				<article class="chapter" style="--c:#6fb6ff"><small><i></i>02</small><h3><span data-l="en">Domain map</span><span data-l="zh">领域地图</span></h3><p><span data-l="en">Which functional areas does it have, and how do they work together?</span><span data-l="zh">它分成哪些功能领域，彼此怎么配合？</span></p></article>
+				<article class="chapter" style="--c:#7fd1c1"><small><i></i>03</small><h3><span data-l="en">Module knowledge</span><span data-l="zh">模块知识</span></h3><p><span data-l="en">Which packages matter, what is each one's role, and where does it start?</span><span data-l="zh">哪些模块重要，各自负责什么，从哪个文件看起？</span></p></article>
+				<article class="chapter" style="--c:#f0806a"><small><i></i>04</small><h3><span data-l="en">Rules</span><span data-l="zh">业务规则</span></h3><p><span data-l="en">Which behaviours and invariants must hold, and where are they enforced?</span><span data-l="zh">哪些行为和约束必须成立，在哪里被强制执行？</span></p></article>
+				<article class="chapter" style="--c:#c79bf2"><small><i></i>05</small><h3><span data-l="en">Scenarios</span><span data-l="zh">业务场景</span></h3><p><span data-l="en">What happens, step by step, from a trigger to its result?</span><span data-l="zh">从触发到结果，一步一步发生了什么？</span></p></article>
+				<article class="chapter" style="--c:#8fd16f"><small><i></i>06</small><h3><span data-l="en">Data &amp; API</span><span data-l="zh">数据与接口</span></h3><p><span data-l="en">What are the core data structures and the public interfaces?</span><span data-l="zh">核心数据结构是什么，对外提供哪些接口？</span></p></article>
+				<article class="chapter" style="--c:#f2a0c4"><small><i></i>07</small><h3><span data-l="en">Architecture decisions</span><span data-l="zh">架构决策</span></h3><p><span data-l="en">What was chosen over what, why, and at what cost?</span><span data-l="zh">选了什么、放弃了什么、为什么、代价是什么？</span></p></article>
+				<article class="chapter" style="--c:#b9b2a4"><small><i></i>08</small><h3><span data-l="en">Engineering conventions</span><span data-l="zh">工程约定</span></h3><p><span data-l="en">Which rules do contributors follow that the repository states or enforces?</span><span data-l="zh">贡献者要遵守哪些仓库里写明或强制的约定？</span></p></article>
+				<article class="chapter" style="--c:#d9c36a"><small><i></i>09</small><h3><span data-l="en">Project evolution</span><span data-l="zh">项目演进</span></h3><p><span data-l="en">How has it changed, read from its own history?</span><span data-l="zh">从提交历史看，它是怎么一路变过来的？</span></p></article>
+				<article class="chapter" style="--c:#9db4ff"><small><i></i>10</small><h3><span data-l="en">Onboarding</span><span data-l="zh">上手指南</span></h3><p><span data-l="en">Where do I start reading, how do I run it, and what trips newcomers up?</span><span data-l="zh">从哪里读起、怎么跑起来、新人容易踩哪些坑？</span></p></article>
+				<article class="chapter" style="--c:#ff6b6b"><small><i></i>11</small><h3><span data-l="en">Gaps &amp; risks</span><span data-l="zh">缺口与风险</span></h3><p><span data-l="en">What could not be understood from the code, and what needs a human to confirm?</span><span data-l="zh">哪些地方从代码里看不明白，需要人来确认？</span></p></article>
+			</div>
+		</section>
+
+		<section class="section">
+			<div class="head">
+				<p class="kicker"><span data-l="en">How it works</span><span data-l="zh">它怎么工作</span></p>
+				<h2><span data-l="en">A pipeline, not a prompt</span><span data-l="zh">是一条流水线，不是一句提示词</span></h2>
+			</div>
+			<div class="steps">
+				<article class="step"><h3><span data-l="en">Snapshot</span><span data-l="zh">快照</span></h3><p><span data-l="en">The repository is copied at one commit. Dependencies, build output and sensitive files stay out.</span><span data-l="zh">在某一次提交上给仓库做快照。依赖目录、构建产物和敏感文件不进快照。</span></p></article>
+				<article class="step"><h3><span data-l="en">Static facts</span><span data-l="zh">静态事实</span></h3><p><span data-l="en">A program reads languages, manifests, directories, imports, conventions and git history.</span><span data-l="zh">程序读出语言、清单、目录、import、工程约定和提交历史。</span></p></article>
+				<article class="step"><h3><span data-l="en">Agents read</span><span data-l="zh">Agent 阅读</span></h3><p><span data-l="en">Four agents, each with one part to write, read code through skills that cannot leave the snapshot.</span><span data-l="zh">四个 Agent 各写一部分，通过出不了快照的 Skill 读代码。</span></p></article>
+				<article class="step"><h3><span data-l="en">Evidence check</span><span data-l="zh">证据校验</span></h3><p><span data-l="en">Every submitted item is checked against the files. A quote that is not in the cited lines is rejected.</span><span data-l="zh">提交的每一条都对照文件检查。引用的原文不在那几行里，就被拒绝。</span></p></article>
+				<article class="step"><h3><span data-l="en">Dossier</span><span data-l="zh">成稿</span></h3><p><span data-l="en">Items are linked, placed in sections and written in English and Chinese. Each model run can be replayed.</span><span data-l="zh">条目建立关联、归入章节，并生成中英两种语言。每次模型运行都可以回放。</span></p></article>
+			</div>
+		</section>
+
+		<section class="section" id="start">
+			<div class="head">
+				<p class="kicker"><span data-l="en">Get started</span><span data-l="zh">快速开始</span></p>
+				<h2><span data-l="en">Three commands and a key</span><span data-l="zh">三条命令，加一个 key</span></h2>
+				<p>
+					<span data-l="en">Node.js 22.12 or later and <code>git</code>. No database, no Docker.</span>
+					<span data-l="zh">需要 Node.js 22.12 或更高版本，以及 <code>git</code>。不需要数据库，不需要 Docker。</span>
+				</p>
+			</div>
+			<div class="start">
+				<article class="panel">
+					<h3><span data-l="en">Run an analysis</span><span data-l="zh">跑一次分析</span></h3>
+					<div class="term"><pre>git clone https://github.com/fsiaonma/elpis-context.git
+cd elpis-context &amp;&amp; npm install
+
+<span data-l="en"><span># the model that reads the code</span></span><span data-l="zh"><span># 配置读代码的模型</span></span>
+cp config/config.local.example.js config/config.local.js
+
+npm start   <span data-l="en"><span># http://127.0.0.1:8080</span></span><span data-l="zh"><span># 打开 http://127.0.0.1:8080</span></span></pre></div>
+					<p>
+						<span data-l="en">Put your key into <code>config/config.local.js</code>; the file is ignored by git. The default points to <a href="https://bailian.console.aliyun.com/" rel="noopener noreferrer">DashScope</a>; any OpenAI-compatible service works by setting <code>baseURL</code>, <code>model</code> and <code>apiKey</code>.</span>
+						<span data-l="zh">把 key 填进 <code>config/config.local.js</code>，这个文件不进 git。默认指向<a href="https://bailian.console.aliyun.com/" rel="noopener noreferrer">阿里云百炼</a>；任何兼容 OpenAI 接口的服务都可以用，设置 <code>baseURL</code>、<code>model</code>、<code>apiKey</code> 即可。</span>
+					</p>
+					<p>
+						<span data-l="en">Then choose <strong>New analysis</strong> and give it a GitHub address or a local path. That is the only field.</span>
+						<span data-l="zh">然后点 <strong>New analysis</strong>，填一个 GitHub 地址或本机路径，只需要填这一项。</span>
+					</p>
+				</article>
+				<article class="panel">
+					<h3><span data-l="en">Publish what you got</span><span data-l="zh">把结果发布出去</span></h3>
+					<div class="term"><pre><span data-l="en"><span># one dossier, complete in itself</span></span><span data-l="zh"><span># 单独一份档案，自包含</span></span>
+npm run export -- <em>&lt;analysis id&gt;</em>
+
+<span data-l="en"><span># a gallery like this site's, in docs/gallery/</span></span><span data-l="zh"><span># 像本站一样的画廊，写到 docs/gallery/</span></span>
+npm run gallery</pre></div>
+					<p>
+						<span data-l="en">Both write plain files for any static host, GitHub Pages included. <code>report.json</code> is copied byte for byte. An export stops if a key from your configuration appears in it.</span>
+						<span data-l="zh">两条命令写出的都是静态文件，可以放到任何静态托管上，包括 GitHub Pages。<code>report.json</code> 按字节拷贝。导出内容里一旦出现配置中的 key，导出会直接中止。</span>
+					</p>
+				</article>
+			</div>
+			<dl class="facts">
+				<div>
+					<dt><span data-l="en">What leaves your machine</span><span data-l="zh">哪些内容会离开本机</span></dt>
+					<dd>
+						<span data-l="en">The code excerpts the model asks to read go to the service you configured, and nowhere else. A GitHub repository is fetched with <code>git</code>. The server listens on <code>127.0.0.1</code>.</span>
+						<span data-l="zh">模型要求读取的代码片段会发往你配置的那个服务，不发往别处。GitHub 仓库用 <code>git</code> 克隆。服务只监听 <code>127.0.0.1</code>。</span>
+					</dd>
+				</div>
+				<div>
+					<dt><span data-l="en">Private repositories</span><span data-l="zh">私有仓库</span></dt>
+					<dd>
+						<span data-l="en">Set <code>context.github.token</code> in <code>config.local.js</code>. It is handed to <code>git</code> only, never written to a dossier or a log.</span>
+						<span data-l="zh">在 <code>config.local.js</code> 里设置 <code>context.github.token</code>。它只交给 <code>git</code>，不写进档案和日志。</span>
+					</dd>
+				</div>
+				<div>
+					<dt><span data-l="en">Local paths</span><span data-l="zh">本地路径</span></dt>
+					<dd>
+						<span data-l="en">Allowed while the server listens on loopback. On any other address, only directories listed in <code>context.localRoots</code> can be analysed.</span>
+						<span data-l="zh">服务监听本机地址时允许。监听其他地址时，只有 <code>context.localRoots</code> 里列出的目录可以被分析。</span>
+					</dd>
+				</div>
+				<div>
+					<dt><span data-l="en">What the check proves</span><span data-l="zh">校验能证明什么</span></dt>
+					<dd>
+						<span data-l="en">That the cited lines exist and contain the quote. It cannot prove the model read them correctly, which is why the lines are one click away.</span>
+						<span data-l="zh">被引用的行存在，并且包含所引的原文。它不能证明模型对这几行的理解是对的，所以代码行就放在一次点击之外。</span>
+					</dd>
+				</div>
+			</dl>
+		</section>
+
+		<section class="section">
+			<div class="head">
+				<p class="kicker"><span data-l="en">Gallery</span><span data-l="zh">画廊</span></p>
+				<h2><span data-l="en">Dossiers as the tool wrote them</span><span data-l="zh">工具原样写出的档案</span></h2>
+				<p>
+					<span data-l="en">Open-source repositories analysed with the same tool you can run. Nothing was edited by hand.</span>
+					<span data-l="zh">用你本地能跑的同一套工具分析的开源仓库，没有经过手工修改。</span>
+				</p>
+			</div>
+			<div class="cases" id="cases">
+				<a class="case" href="gallery/"><small>gallery /</small><h3><span data-l="en">All dossiers</span><span data-l="zh">全部档案</span></h3><p><span data-l="en">Open the gallery to read them.</span><span data-l="zh">打开画廊阅读。</span></p></a>
+			</div>
+			<p class="more"><a class="btn" href="gallery/"><span data-l="en">Open the gallery</span><span data-l="zh">打开画廊</span> <b>→</b></a></p>
+		</section>
+
+		<section class="section">
+			<div class="band">
+				<div>
+					<h2><span data-l="en">Runs on Elpis</span><span data-l="zh">跑在 Elpis 上</span></h2>
+					<p>
+						<span data-l="en">Agents, skills, traces and the dashboard pages are what the framework provides. Elpis Context is an application repository; Elpis is the NestJS + Vue + LangGraph framework underneath.</span>
+						<span data-l="zh">Agent、Skill、Trace 和 dashboard 页面用的都是框架自带的能力。Elpis Context 是一个业务仓库；Elpis 是它底下的 NestJS + Vue + LangGraph 框架。</span>
+					</p>
+				</div>
+				<a class="btn btn-main" href="https://github.com/fsiaonma/elpis" rel="noopener noreferrer"><span data-l="en">About Elpis</span><span data-l="zh">了解 Elpis</span> <b>→</b></a>
+			</div>
+		</section>
+
+		<footer>
+			<p>
+				<a href="https://github.com/fsiaonma/elpis-context" rel="noopener noreferrer">Elpis Context</a> · MIT ·
+				<a href="gallery/"><span data-l="en">Gallery</span><span data-l="zh">画廊</span></a> ·
+				<a href="#start"><span data-l="en">Guide</span><span data-l="zh">使用指南</span></a>
+			</p>
+		</footer>
+	</main>
+	<script src="site/site.js" defer></script>
+</body>
+</html>

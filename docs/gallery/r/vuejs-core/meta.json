@@ -1,0 +1,76 @@
+{
+  "id": "20261216-103359-908939",
+  "input": "https://github.com/vuejs/core",
+  "repoName": "vuejs/core",
+  "source": "github",
+  "language": "zh",
+  "commit": "ede97e29f65bf635c08136a35b2b36d0eb6eb23e",
+  "dirty": false,
+  "status": "done",
+  "stage": "agents",
+  "createdAt": "2026-12-16T10:33:59.429Z",
+  "updatedAt": "2026-12-16T10:45:53.289Z",
+  "progress": [
+    {
+      "key": "fetch",
+      "state": "done",
+      "startedAt": "2026-12-16T10:33:59.431Z",
+      "endedAt": "2026-12-16T10:34:03.019Z"
+    },
+    {
+      "key": "scan",
+      "state": "done",
+      "startedAt": "2026-12-16T10:34:03.020Z",
+      "endedAt": "2026-12-16T10:34:03.648Z"
+    },
+    {
+      "key": "collect",
+      "state": "done",
+      "startedAt": "2026-12-16T10:34:03.649Z",
+      "endedAt": "2026-12-16T10:34:03.650Z"
+    },
+    {
+      "key": "domains",
+      "state": "done",
+      "startedAt": "2026-12-16T10:34:03.652Z",
+      "endedAt": "2026-12-16T10:35:41.081Z"
+    },
+    {
+      "key": "knowledge",
+      "state": "done",
+      "startedAt": "2026-12-16T10:35:41.082Z",
+      "endedAt": "2026-12-16T10:40:09.161Z"
+    },
+    {
+      "key": "evidence",
+      "state": "done",
+      "startedAt": "2026-12-16T10:40:09.162Z",
+      "endedAt": "2026-12-16T10:40:09.182Z"
+    },
+    {
+      "key": "graph",
+      "state": "done",
+      "startedAt": "2026-12-16T10:40:09.183Z",
+      "endedAt": "2026-12-16T10:40:09.183Z"
+    },
+    {
+      "key": "report",
+      "state": "done",
+      "startedAt": "2026-12-16T10:40:09.184Z",
+      "endedAt": "2026-12-16T10:40:09.184Z"
+    },
+    {
+      "key": "assemble",
+      "state": "done",
+      "startedAt": "2026-12-16T10:40:09.184Z",
+      "endedAt": "2026-12-16T10:45:53.289Z"
+    }
+  ],
+  "knowledgeCount": 75,
+  "claims": {
+    "static": 0,
+    "inferred": 38,
+    "verified": 37,
+    "rejected": 0
+  }
+}

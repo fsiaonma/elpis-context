@@ -1,0 +1,77 @@
+{
+  "id": "20261216-103359-3fe108",
+  "input": "https://github.com/fsiaonma/elpis",
+  "repoName": "fsiaonma/elpis",
+  "source": "github",
+  "language": "zh",
+  "commit": "4f1c764c30d2127ef63de8c29788616725177383",
+  "dirty": false,
+  "status": "done",
+  "stage": "agents",
+  "createdAt": "2026-12-16T10:33:59.486Z",
+  "updatedAt": "2026-12-16T10:48:28.233Z",
+  "priorAnalysisId": "20261216-080225-5b3f9e",
+  "progress": [
+    {
+      "key": "fetch",
+      "state": "done",
+      "startedAt": "2026-12-16T10:33:59.486Z",
+      "endedAt": "2026-12-16T10:34:02.499Z"
+    },
+    {
+      "key": "scan",
+      "state": "done",
+      "startedAt": "2026-12-16T10:34:02.500Z",
+      "endedAt": "2026-12-16T10:34:02.665Z"
+    },
+    {
+      "key": "collect",
+      "state": "done",
+      "startedAt": "2026-12-16T10:34:02.669Z",
+      "endedAt": "2026-12-16T10:34:02.679Z"
+    },
+    {
+      "key": "domains",
+      "state": "done",
+      "startedAt": "2026-12-16T10:34:02.682Z",
+      "endedAt": "2026-12-16T10:35:59.188Z"
+    },
+    {
+      "key": "knowledge",
+      "state": "done",
+      "startedAt": "2026-12-16T10:35:59.189Z",
+      "endedAt": "2026-12-16T10:41:45.951Z"
+    },
+    {
+      "key": "evidence",
+      "state": "done",
+      "startedAt": "2026-12-16T10:41:45.951Z",
+      "endedAt": "2026-12-16T10:41:45.968Z"
+    },
+    {
+      "key": "graph",
+      "state": "done",
+      "startedAt": "2026-12-16T10:41:45.969Z",
+      "endedAt": "2026-12-16T10:41:45.970Z"
+    },
+    {
+      "key": "report",
+      "state": "done",
+      "startedAt": "2026-12-16T10:41:45.970Z",
+      "endedAt": "2026-12-16T10:41:45.970Z"
+    },
+    {
+      "key": "assemble",
+      "state": "done",
+      "startedAt": "2026-12-16T10:41:45.971Z",
+      "endedAt": "2026-12-16T10:48:28.232Z"
+    }
+  ],
+  "knowledgeCount": 78,
+  "claims": {
+    "static": 0,
+    "inferred": 44,
+    "verified": 34,
+    "rejected": 0
+  }
+}

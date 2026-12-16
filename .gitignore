@@ -1,0 +1,23 @@
+node_modules/
+dist/
+app/public/dist/
+logs/
+*.log
+.DS_Store
+
+# 用户本地配置：模型 key、GitHub token
+config/config.local.js
+
+# 运行时数据：分析结果、仓库快照、Trace
+data/
+
+# 单个报告的静态导出（npm run export）
+/export/
+
+# 知乎稿，只留在本机
+sdd/docs/
+.elpis/
+.cursor
+# 上一个项目留下的 MCP 包和规格文档，尚未改写为 Elpis Context，暂不发布
+/mcp/
+/sdd/
