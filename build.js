@@ -4,7 +4,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
 
 const isDev = process.argv.includes('--dev');
 process.env._ENV = process.env._ENV || (isDev ? 'local' : 'production');
@@ -19,14 +18,21 @@ if (!isDev) {
   // the process still exits with 0. Before exiting, check that this run wrote
   // the page template; otherwise exit non-zero so that `npm start` does not
   // go on to start the server with a broken build.
+  /** Real dashboard chunks are megabytes; a broken vendor-split stub is about 30 bytes. */
+  const MIN_ENTRY_BYTES = 2048;
+
+  /** True when the template names a dashboard script that exists and is a real bundle. */
   function dashboardBundleValid(root) {
-    const script = `import { isFrontendBuilt } from './mcp/lib/build-check.js';
-if (!isFrontendBuilt(${JSON.stringify(root)})) process.exit(1);`;
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
-      cwd: root,
-      stdio: 'ignore',
-    });
-    return result.status === 0;
+    const tpl = fs.readFileSync(path.join(root, 'app/public/dist/entry.dashboard.tpl'), 'utf8');
+    const match = tpl.match(/src="\/(dist\/prod\/js\/entry\.dashboard-[^"]+\.js)"/);
+    if (!match) {
+      return false;
+    }
+    const entry = path.join(root, 'app/public', match[1]);
+    if (!fs.existsSync(entry) || fs.statSync(entry).size < MIN_ENTRY_BYTES) {
+      return false;
+    }
+    return true;
   }
 
   process.on('beforeExit', () => {
