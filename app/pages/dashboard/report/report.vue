@@ -211,8 +211,10 @@ const loading = ref(false);
 const meta = ref(null);
 // As the server wrote it, and as it is shown: with its texts in the language picked on the page.
 const rawReport = ref(null);
-const report = computed(() => localize(rawReport.value, lang.value));
-const textState = computed(() => translationState(rawReport.value, lang.value));
+// A knowledge report (schema 2) keeps its translations in another shape; the dossier puts them in itself.
+const isKnowledgeReport = () => rawReport.value?.schemaVersion === 2;
+const report = computed(() => (isKnowledgeReport() ? rawReport.value : localize(rawReport.value, lang.value)));
+const textState = computed(() => (isKnowledgeReport() ? {} : translationState(rawReport.value, lang.value)));
 const selection = ref(null);
 let timer = null;
 
