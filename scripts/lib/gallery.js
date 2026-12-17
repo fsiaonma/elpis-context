@@ -54,6 +54,13 @@ function readJson(file, what) {
 }
 
 /** The opening of a text: a sentence or two. */
+/** Title on gallery cards; full `owner/repo` is kept in `name` and links. */
+function displayRepoTitle(fullName) {
+  if (fullName === 'vuejs/core') return 'Vue';
+  const slash = fullName.lastIndexOf('/');
+  return slash === -1 ? fullName : fullName.slice(slash + 1);
+}
+
 function opening(text, max = 240) {
   const flat = String(text || '').replaceAll('`', '').replace(/\s+/g, ' ').trim();
   if (flat.length <= max) return flat;
@@ -94,6 +101,7 @@ function summarize(report, reportBytes) {
     slug: slugOf(report.repo.name),
     id: report.id,
     name: report.repo.name,
+    displayTitle: displayRepoTitle(report.repo.name),
     ...(report.repo.url ? { url: report.repo.url } : {}),
     commit: report.repo.commit ?? null,
     language: report.language ?? 'en',
@@ -167,7 +175,7 @@ function exportReport({ dataDir, id, outDir, appBase, builtHtml, indexUrl }) {
   const info = { id, runs: runs.map((name) => name.slice(0, -'.json'.length)), ...(indexUrl ? { indexUrl } : {}) };
   fs.writeFileSync(
     path.join(outDir, 'index.html'),
-    renderPage(builtHtml, { appBase, title: `${report.repo.name} · Elpis Context`, info }),
+    renderPage(builtHtml, { appBase, title: `${displayRepoTitle(report.repo.name)} · Elpis Context`, info }),
   );
   return summarize(report, reportBytes);
 }
@@ -256,7 +264,7 @@ function thumbnail(entry) {
 function card(entry, position) {
   const slash = entry.name.lastIndexOf('/');
   const owner = slash === -1 ? '' : entry.name.slice(0, slash);
-  const repo = slash === -1 ? entry.name : entry.name.slice(slash + 1);
+  const repo = entry.displayTitle || (slash === -1 ? entry.name : entry.name.slice(slash + 1));
   const lead = entry.sections.reduce((best, section, index) => (section.count > entry.sections[best].count ? index : best), 0);
   const coverage = entry.sections
     .map((section, index) => {

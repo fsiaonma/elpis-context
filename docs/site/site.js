@@ -113,7 +113,7 @@
         card.href = 'gallery/r/' + entry.slug + '/';
         card.style.setProperty('--c', COLORS[lead]);
         card.appendChild(el('small', '', slash === -1 ? '' : entry.name.slice(0, slash) + ' /'));
-        card.appendChild(el('h3', '', slash === -1 ? entry.name : entry.name.slice(slash + 1)));
+        card.appendChild(el('h3', '', entry.displayTitle || (slash === -1 ? entry.name : entry.name.slice(slash + 1))));
         var headline = el('p');
         if (entry.headlineOther) {
           var zhFirst = entry.language === 'zh';

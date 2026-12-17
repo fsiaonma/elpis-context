@@ -332,6 +332,7 @@ import {
   STATUS_COLORS,
   STATUS_ORDER,
   buildModel,
+  displayRepoTitle,
   localizeReport,
   opening,
   contextPack,
@@ -386,10 +387,7 @@ const owner = computed(() => {
   const name = view.value.repo?.name ?? '';
   return name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : '';
 });
-const repoName = computed(() => {
-  const name = view.value.repo?.name ?? '';
-  return name.includes('/') ? name.slice(name.lastIndexOf('/') + 1) : name;
-});
+const repoName = computed(() => displayRepoTitle(view.value.repo?.name ?? ''));
 const analysedOn = computed(() => {
   const date = new Date(view.value.createdAt);
   return Number.isNaN(date.getTime())

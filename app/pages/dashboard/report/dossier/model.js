@@ -27,6 +27,16 @@ export const STATUS_COLORS = {
 };
 export const STATUS_ORDER = ['verified', 'inferred', 'needs_review', 'stale', 'contradicted'];
 
+/** Title on the hero and in the gallery; `owner/repo` stays in links and metadata. */
+const REPO_DISPLAY_TITLES = { 'vuejs/core': 'Vue' };
+
+export function displayRepoTitle(fullName) {
+  if (!fullName) return '';
+  if (REPO_DISPLAY_TITLES[fullName]) return REPO_DISPLAY_TITLES[fullName];
+  const slash = fullName.lastIndexOf('/');
+  return slash === -1 ? fullName : fullName.slice(slash + 1);
+}
+
 const FILE_COLORS = ['#e9b872', '#6fb6ff', '#7fd1c1', '#c79bf2', '#f0806a', '#8fd16f', '#f2a0c4', '#9db4ff', '#d9c36a', '#b9b2a4'];
 
 /**
