@@ -16,7 +16,8 @@
 			document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
 		})();
 	</script>
-	<link rel="stylesheet" href="site/site.css?v=3">
+	<link rel="stylesheet" href="site/site.css?v=4">
+	<link rel="stylesheet" href="site/list.css?v=4">
 </head>
 <body>
 	<header class="bar">
@@ -25,7 +26,7 @@
 		<nav class="nav">
 			<a class="on" href="./"><span data-l="en">Home</span><span data-l="zh">首页</span></a>
 			<a href="#start"><span data-l="en">Guide</span><span data-l="zh">使用指南</span></a>
-			<a class="keep" href="gallery/"><span data-l="en">Dossiers</span><span data-l="zh">档案列表</span></a>
+			<a class="keep" href="#analyses"><span data-l="en">Analyses</span><span data-l="zh">分析列表</span></a>
 			<a class="keep" href="https://github.com/fsiaonma/elpis-context" rel="noopener noreferrer">GitHub</a>
 			<a href="https://github.com/fsiaonma/elpis" rel="noopener noreferrer">Elpis</a>
 		</nav>
@@ -45,7 +46,7 @@
 					<span data-l="zh">代码只告诉你“怎么做”，很少告诉你这个项目是做什么的、守着哪些规则、为什么这样设计。给 Elpis Context 一个 GitHub 地址或本地目录，它把这些写成一份档案，每一条都能点开看到所依据的文件和行号。</span>
 				</p>
 				<div class="actions">
-					<a class="btn btn-main" href="gallery/"><span data-l="en">Browse dossiers</span><span data-l="zh">查看档案列表</span> <b>→</b></a>
+					<a class="btn btn-main" href="#analyses"><span data-l="en">View analyses</span><span data-l="zh">查看分析列表</span> <b>→</b></a>
 					<a class="btn" href="#start"><span data-l="en">Run it yourself</span><span data-l="zh">自己跑一份</span></a>
 					<a class="btn" href="https://github.com/fsiaonma/elpis-context" rel="noopener noreferrer">GitHub</a>
 				</div>
@@ -217,19 +218,36 @@ npm run gallery</pre></div>
 			</dl>
 		</section>
 
-		<section class="section">
+		<section class="section" id="analyses" aria-busy="true">
 			<div class="head">
-				<p class="kicker"><span data-l="en">Dossiers</span><span data-l="zh">档案列表</span></p>
+				<p class="kicker"><span data-l="en">Analyses</span><span data-l="zh">分析列表</span></p>
 				<h2><span data-l="en">Dossiers as the tool wrote them</span><span data-l="zh">工具原样写出的档案</span></h2>
 				<p>
 					<span data-l="en">Open-source repositories analysed with the same tool you can run. Nothing was edited by hand.</span>
 					<span data-l="zh">用你本地能跑的同一套工具分析的开源仓库，没有经过手工修改。</span>
 				</p>
 			</div>
-			<div class="cases" id="cases">
-				<a class="case" href="gallery/"><small>gallery /</small><h3><span data-l="en">All dossiers</span><span data-l="zh">全部档案</span></h3><p><span data-l="en">Open the list to read them.</span><span data-l="zh">打开档案列表阅读。</span></p></a>
+			<div class="analyses-panel">
+				<header class="analyses-head">
+					<h3><span data-l="en">Analyses</span><span data-l="zh">分析记录</span></h3>
+					<span class="analyses-count" id="analyses-count" hidden></span>
+					<span class="analyses-spacer"></span>
+					<label class="analyses-search" id="analyses-search-wrap" hidden>
+						<svg viewBox="0 0 16 16" aria-hidden="true">
+							<circle cx="7" cy="7" r="4.5" />
+							<path d="m10.5 10.5 3.5 3.5" />
+						</svg>
+						<input id="analyses-filter" type="search" autocomplete="off" spellcheck="false" placeholder="Filter by name…" />
+					</label>
+				</header>
+				<ul class="analyses-rows" id="analyses-rows" hidden></ul>
+				<p class="analyses-blank quiet" id="analyses-loading">…</p>
+				<div class="analyses-blank" id="analyses-error" hidden>
+					<p><span data-l="en">The list could not be loaded.</span><span data-l="zh">列表加载失败。</span></p>
+					<button type="button" class="analyses-retry" id="analyses-retry"><span data-l="en">Try again</span><span data-l="zh">重试</span></button>
+				</div>
+				<p class="analyses-blank" id="analyses-empty" hidden><span data-l="en">Nothing matches this filter.</span><span data-l="zh">没有符合筛选条件的记录。</span></p>
 			</div>
-			<p class="more"><a class="btn" href="gallery/"><span data-l="en">View all dossiers</span><span data-l="zh">查看全部档案</span> <b>→</b></a></p>
 		</section>
 
 		<section class="section">
@@ -248,11 +266,12 @@ npm run gallery</pre></div>
 		<footer>
 			<p>
 				<a href="https://github.com/fsiaonma/elpis-context" rel="noopener noreferrer">Elpis Context</a> · MIT ·
-				<a href="gallery/"><span data-l="en">Dossiers</span><span data-l="zh">档案列表</span></a> ·
+				<a href="#analyses"><span data-l="en">Analyses</span><span data-l="zh">分析列表</span></a> ·
 				<a href="#start"><span data-l="en">Guide</span><span data-l="zh">使用指南</span></a>
 			</p>
 		</footer>
 	</main>
-	<script src="site/site.js?v=3" defer></script>
+	<script src="site/site.js?v=4" defer></script>
+	<script src="site/list.js?v=4" defer></script>
 </body>
 </html>
