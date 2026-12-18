@@ -188,7 +188,7 @@ async function main() {
         outDir: path.join(outDir, 'r', slugOf(meta.repoName)),
         appBase: '../../app/',
         builtHtml,
-        indexUrl: '../../',
+        indexUrl: homeUrl ? '../../../' : '../../',
       });
       added.push(entry);
       console.log(`  r/${entry.slug}/  ${entry.name}: ${entry.items} knowledge items, ${entry.evidence} evidence citations, ${entry.relations} relations`);
@@ -197,7 +197,10 @@ async function main() {
     copyApp(buildDir, path.join(outDir, 'app'));
     const reports = mergeEntries(existing, added);
     fs.writeFileSync(listFile, `${JSON.stringify({ reports }, null, 2)}\n`);
-    fs.writeFileSync(path.join(outDir, 'index.html'), renderIndex(reports, { homeUrl }));
+    const indexHtml = homeUrl
+      ? `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>项目知识档案</title>\n<meta http-equiv="refresh" content="0;url=${homeUrl}">\n<link rel="canonical" href="${homeUrl}">\n<script>location.replace(${JSON.stringify(homeUrl)});</script>\n</head>\n<body>\n<p><a href="${homeUrl}">Redirecting…</a></p>\n</body>\n</html>\n`
+      : renderIndex(reports, { homeUrl });
+    fs.writeFileSync(path.join(outDir, 'index.html'), indexHtml);
     // GitHub Pages runs Jekyll unless told not to; these are finished files.
     fs.writeFileSync(path.join(outDir, '.nojekyll'), '');
     checkSecrets(outDir, added.map((entry) => path.join(outDir, 'r', entry.slug)));
