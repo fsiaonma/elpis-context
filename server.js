@@ -7,6 +7,8 @@
 // it listens on this machine only (sdd/part1-mvp/spec.md §7). Set the IP
 // environment variable to serve other machines.
 process.env.IP = process.env.IP || '127.0.0.1';
+// 8084 unless PORT says otherwise (elpis itself would take 8080).
+process.env.PORT = process.env.PORT || '8084';
 process.env._ENV = process.env._ENV || (process.argv.includes('--dev') ? 'local' : 'production');
 
 const { serverStart } = require('@fsiaonma/elpis');
@@ -20,7 +22,7 @@ serverStart({
   // Element Plus language pack with this option.
   locale: 'en',
 }).then(() => {
-  const port = process.env.PORT || 8080;
+  const port = process.env.PORT;
   console.log(`\nElpis Context is ready: http://${process.env.IP}:${port}${HOME_PAGE}\n`);
 }).catch((error) => {
   console.error(error);

@@ -2,20 +2,20 @@
   <div class="progress" :data-status="status">
     <div class="head">
       <span class="title">{{ title }}</span>
-      <el-button
+      <span class="tally">{{ settled }} / {{ stages.length }}</span>
+      <button
         v-if="status === 'running'"
-        size="small"
-        type="danger"
-        plain
+        type="button"
         class="stop"
-        :loading="stopping"
+        :disabled="stopping"
         @click="$emit('stop')"
-      >{{ t(stopping ? 'progress.stopping' : 'progress.stop') }}</el-button>
+      >{{ t(stopping ? 'progress.stopping' : 'progress.stop') }}</button>
     </div>
+    <div class="track" aria-hidden="true"><i :style="{ width: `${percent}%` }" /></div>
 
     <ol class="stages">
       <li v-for="stage in rows" :key="stage.key" class="stage" :data-stage="stage.key" :data-state="stage.state">
-        <span class="mark" aria-hidden="true">{{ mark(stage.state) }}</span>
+        <span class="mark" aria-hidden="true"><i>{{ mark(stage.state) }}</i></span>
         <span class="label">{{ stage.label }}</span>
         <span class="state">{{ stateLabel(stage.state) }}</span>
         <span class="time" v-if="stage.duration">{{ stage.duration }}</span>
@@ -85,21 +85,27 @@ onBeforeUnmount(() => clearInterval(ticker));
 
 const rows = computed(() =>
   props.stages.map((stage) => {
+    // An analysis that is over has no running stage. A record that still says so was cut off at
+    // that stage (the service stopped before it could write how the stage ended): it stopped there.
+    const state = stage.state === 'running' && props.status !== 'running' ? 'stopped' : stage.state;
     let duration = '';
     if (stage.startedAt) {
-      const end = stage.endedAt ? Date.parse(stage.endedAt) : stage.state === 'running' ? now.value : NaN;
+      const end = stage.endedAt ? Date.parse(stage.endedAt) : state === 'running' ? now.value : NaN;
       if (!Number.isNaN(end)) {
         duration = formatDuration(end - Date.parse(stage.startedAt));
       }
     }
-    return { ...stage, label: t(`progress.stage.${stage.key}`), duration };
+    return { ...stage, state, label: t(`progress.stage.${stage.key}`), duration };
   }),
 );
 
+// The stages that are over, however they ended.
+const settled = computed(() => props.stages.filter((stage) => ['done', 'failed', 'skipped'].includes(stage.state)).length);
+const percent = computed(() => (props.stages.length > 0 ? Math.round((settled.value / props.stages.length) * 100) : 0));
+
 const title = computed(() => {
   if (props.status === 'running') {
-    const done = props.stages.filter((stage) => !['pending', 'running'].includes(stage.state)).length;
-    return t('progress.title', { current: Math.min(done + 1, props.stages.length), total: props.stages.length });
+    return t('progress.title', { current: Math.min(settled.value + 1, props.stages.length), total: props.stages.length });
   }
   if (props.status === 'cancelled') return t('progress.cancelled');
   return t('progress.unfinished');
@@ -109,13 +115,13 @@ function activityFor(key) {
   return props.activity?.stage === key ? props.activity : null;
 }
 
+/** What is written in the round mark of a stage. A running or waiting stage is drawn, not written. */
 function mark(state) {
   if (state === 'done') return '✓';
-  if (state === 'running') return '●';
   if (state === 'failed') return '✕';
   if (state === 'skipped') return '–';
   if (state === 'stopped') return '■';
-  return '○';
+  return '';
 }
 
 function stateLabel(state) {
@@ -125,98 +131,233 @@ function stateLabel(state) {
 
 <style lang="less" scoped>
 .progress {
-  border: 1px solid var(--el-border-color);
-  border-radius: 10px;
-  padding: 14px 16px;
-  margin-bottom: 16px;
+  box-sizing: border-box;
+  max-width: 860px;
+  margin-bottom: 28px;
+  padding: 22px 24px 14px;
+  border: 1px solid var(--ec-line);
+  border-radius: 14px;
+  background: var(--ec-surface);
+  font-family: var(--ec-sans);
+  color: var(--ec-ink);
 }
 
 .head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  min-height: 30px;
 }
 
 .title {
+  font-size: 15px;
   font-weight: 600;
-  font-size: 14px;
+}
+
+.tally {
+  font-family: var(--ec-mono);
+  font-size: 12px;
+  color: var(--ec-ink-4);
+}
+
+.stop {
+  height: 30px;
+  margin-left: auto;
+  padding: 0 14px;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ec-bad);
+  cursor: pointer;
+  transition: background 0.15s;
+
+  &:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.1);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.track {
+  height: 3px;
+  margin: 14px 0 10px;
+  border-radius: 2px;
+  background: rgba(160, 186, 232, 0.12);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--ec-ink-4);
+    transition: width 0.5s ease;
+  }
+}
+
+.progress[data-status='running'] .track i {
+  background: var(--ec-accent);
 }
 
 .stages {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .stage {
+  position: relative;
   display: grid;
-  grid-template-columns: 20px 1fr auto 80px;
-  column-gap: 10px;
-  align-items: baseline;
-  font-size: 13px;
+  grid-template-columns: 22px 1fr auto minmax(84px, auto);
+  column-gap: 12px;
+  align-items: center;
+  padding: 9px 0;
+  font-size: 13.5px;
+
+  /* The line that joins a stage to the next one. */
+  &:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 31px;
+    bottom: -9px;
+    left: 10.5px;
+    width: 1px;
+    background: var(--ec-line);
+  }
 }
 
 .mark {
-  text-align: center;
-  color: var(--el-text-color-placeholder);
+  display: flex;
+  justify-content: center;
+
+  i {
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--ec-line-2);
+    border-radius: 50%;
+    font-size: 10px;
+    font-style: normal;
+    line-height: 1;
+    color: var(--ec-ink-3);
+  }
+}
+
+.label {
+  color: var(--ec-ink-2);
 }
 
 .state,
 .time {
-  color: var(--el-text-color-secondary);
   font-size: 12px;
+  color: var(--ec-ink-4);
 }
 
 .time {
+  font-family: var(--ec-mono);
+  font-size: 11.5px;
   text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.stage[data-state='pending'] .label {
-  color: var(--el-text-color-secondary);
+.stage[data-state='pending'] {
+  .label {
+    color: var(--ec-ink-4);
+  }
+
+  .mark i {
+    border-style: dashed;
+    border-color: rgba(160, 186, 232, 0.22);
+  }
 }
 
-.stage[data-state='done'] .mark {
-  color: #16a34a;
+.stage[data-state='done'] .mark i {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.1);
+  color: var(--ec-ok);
 }
 
-.stage[data-state='running'] .mark {
-  color: var(--el-color-primary);
-  animation: pulse 1.2s ease-in-out infinite;
+.stage[data-state='running'] {
+  .mark i {
+    border-color: var(--ec-accent);
+
+    &::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ec-accent);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+  }
+
+  .label {
+    font-weight: 600;
+    color: var(--ec-ink);
+  }
+
+  .state {
+    color: var(--ec-accent);
+  }
 }
 
-.stage[data-state='running'] .label {
-  font-weight: 600;
+.stage[data-state='failed'] {
+  .mark i {
+    border-color: rgba(248, 113, 113, 0.5);
+    background: rgba(248, 113, 113, 0.1);
+    color: var(--ec-bad);
+  }
+
+  .state {
+    color: var(--ec-bad);
+  }
 }
 
-.stage[data-state='failed'] .mark,
-.stage[data-state='failed'] .state {
-  color: #dc2626;
+.stage[data-state='stopped'] .mark i {
+  font-size: 7px;
 }
 
 .activity,
 .detail {
   grid-column: 2 / -1;
-  margin: 2px 0 4px;
+  margin: 4px 0 0;
   font-size: 12px;
-  line-height: 1.5;
-  color: var(--el-text-color-secondary);
+  line-height: 1.55;
+  color: var(--ec-ink-3);
   overflow-wrap: anywhere;
+
+  code {
+    font-family: var(--ec-mono);
+    font-size: 11.5px;
+    color: var(--ec-ink-2);
+  }
 }
 
 @keyframes pulse {
   50% {
-    opacity: 0.35;
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+}
+
+@media (max-width: 560px) {
+  .stage {
+    grid-template-columns: 22px 1fr auto;
+  }
+
+  .state {
+    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage[data-state='running'] .mark {
+  .stage[data-state='running'] .mark i::after {
     animation: none;
   }
 }

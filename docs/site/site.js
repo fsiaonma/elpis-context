@@ -73,7 +73,7 @@
   reveal(document.querySelectorAll('.head, .promise, .chapter, .step, .panel, .facts, .band'));
 
   // ---- cases: read from the list the gallery keeps ----
-  var COLORS = ['#e9b872', '#6fb6ff', '#7fd1c1', '#f0806a', '#c79bf2', '#8fd16f', '#f2a0c4', '#b9b2a4', '#d9c36a', '#9db4ff', '#ff6b6b'];
+  var COLORS = ['#68a5fc', '#5ee6ff', '#7fd1c1', '#f87171', '#c79bf2', '#4ade80', '#f2a0c4', '#8b9bb8', '#fbbf24', '#8b7bff', '#fb923c'];
   var host = document.getElementById('cases');
   if (!host || !window.fetch) return;
 

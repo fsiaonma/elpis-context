@@ -6,6 +6,8 @@ module.exports = {
     name: 'Projects',
     menuType: 'module',
     moduleType: 'schema',
+    // The page of this entry is app/pages/dashboard/home/home.vue: it reads the
+    // same interface and takes the place of the table elpis would draw from this schema.
     schemaConfig: {
       api: '/api/proj/analysis',
       schema: {
@@ -20,25 +22,6 @@ module.exports = {
           detail: { type: 'string', label: 'Detail', tableOption: { minWidth: 280, 'show-overflow-tooltip': true } },
           createdAt: { type: 'string', label: 'Created', tableOption: { width: 220 } },
         },
-      },
-      tableConfig: {
-        headerButtons: [{
-          label: 'Analyze project',
-          eventKey: 'showComponent',
-          eventOption: { comName: 'newAnalysis' },
-          type: 'primary',
-          plain: true,
-        }],
-        rowButtons: [{
-          label: 'Open report',
-          eventKey: 'showComponent',
-          eventOption: { comName: 'openReport' },
-          type: 'primary',
-        }],
-      },
-      componentConfig: {
-        newAnalysis: { title: 'Analyze project' },
-        openReport: {},
       },
     },
   }],

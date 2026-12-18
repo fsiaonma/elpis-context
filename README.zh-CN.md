@@ -47,7 +47,7 @@ cp config/config.local.example.js config/config.local.js   # 把模型 key 填�
 npm start
 ```
 
-打开 <http://127.0.0.1:8080>，点 **New analysis**，填一个 GitHub 地址或本机路径。
+打开 <http://127.0.0.1:8084>，点 **New analysis**，填一个 GitHub 地址或本机路径。
 
 默认配置指向[阿里云百炼](https://bailian.console.aliyun.com/)。任何兼容 OpenAI 接口的服务都可以用：在 `config/config.local.js` 里给模型条目设置 `baseURL`、`model`、`apiKey`。这个文件不进 git。
 

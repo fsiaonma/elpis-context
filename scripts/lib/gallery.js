@@ -13,17 +13,17 @@ const RUN_FILE_PATTERN = /^[A-Za-z0-9_-]{1,80}\.json$/;
 
 /** The sections of a report, in the order and the colours the dossier shows them in. */
 const SECTIONS = [
-  { key: 'overview', color: '#e9b872', en: 'Project overview', zh: '项目概览' },
-  { key: 'domainMap', color: '#6fb6ff', en: 'Domain map', zh: '领域地图' },
+  { key: 'overview', color: '#68a5fc', en: 'Project overview', zh: '项目概览' },
+  { key: 'domainMap', color: '#5ee6ff', en: 'Domain map', zh: '领域地图' },
   { key: 'modules', color: '#7fd1c1', en: 'Module knowledge', zh: '模块知识' },
-  { key: 'rules', color: '#f0806a', en: 'Business rules', zh: '业务规则' },
+  { key: 'rules', color: '#f87171', en: 'Business rules', zh: '业务规则' },
   { key: 'scenarios', color: '#c79bf2', en: 'Business scenarios', zh: '业务场景' },
-  { key: 'dataApi', color: '#8fd16f', en: 'Data & API', zh: '数据与接口' },
+  { key: 'dataApi', color: '#4ade80', en: 'Data & API', zh: '数据与接口' },
   { key: 'decisions', color: '#f2a0c4', en: 'Architecture decisions', zh: '架构决策' },
-  { key: 'conventions', color: '#b9b2a4', en: 'Engineering conventions', zh: '工程约定' },
-  { key: 'evolution', color: '#d9c36a', en: 'Project evolution', zh: '项目演进' },
-  { key: 'onboarding', color: '#9db4ff', en: 'Onboarding', zh: '上手指南' },
-  { key: 'gaps', color: '#ff6b6b', en: 'Gaps & risks', zh: '缺口与风险' },
+  { key: 'conventions', color: '#8b9bb8', en: 'Engineering conventions', zh: '工程约定' },
+  { key: 'evolution', color: '#fbbf24', en: 'Project evolution', zh: '项目演进' },
+  { key: 'onboarding', color: '#8b7bff', en: 'Onboarding', zh: '上手指南' },
+  { key: 'gaps', color: '#fb923c', en: 'Gaps & risks', zh: '缺口与风险' },
 ];
 
 class ExportError extends Error {}
@@ -252,13 +252,13 @@ function thumbnail(entry) {
     .join('');
   const dots = entry.dots
     .map((section, node) => {
-      const color = SECTIONS[section]?.color ?? '#b9b2a4';
+      const color = SECTIONS[section]?.color ?? '#8b9bb8';
       const [x, y] = point[node];
       const r = Math.min(6, 2.4 + Math.sqrt(degree[node]) * 0.9);
       return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r * 2.6).toFixed(1)}" fill="${color}" opacity=".13"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${color}"/>`;
     })
     .join('');
-  return `<svg class="thumb" viewBox="0 0 160 160" aria-hidden="true"><g fill="none" stroke="rgba(236,232,225,.2)" stroke-width=".7">${lines}</g>${dots}</svg>`;
+  return `<svg class="thumb" viewBox="0 0 160 160" aria-hidden="true"><g fill="none" stroke="rgba(160,186,232,.24)" stroke-width=".7">${lines}</g>${dots}</svg>`;
 }
 
 function card(entry, position) {
@@ -299,7 +299,7 @@ function card(entry, position) {
 }
 
 const INDEX_STYLE = `
-:root{--bg:#0d0e11;--surface:#121418;--surface-2:#181b20;--line:rgba(236,232,225,.09);--line-2:rgba(236,232,225,.24);--ink:#f3efe8;--ink-2:#c9c4bb;--ink-3:#948f87;--ink-4:#6b6862;--accent:#e9b872;
+:root{--bg:#070b14;--surface:#0d1422;--surface-2:#121a2b;--line:rgba(160,186,232,.14);--line-2:rgba(160,186,232,.3);--ink:#e8eefc;--ink-2:#c3cee3;--ink-3:#8b9bb8;--ink-4:#5f6f8c;--accent:#68a5fc;
 --mono:'SF Mono',ui-monospace,Menlo,Consolas,monospace;--serif:'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,'Songti SC','Noto Serif CJK SC',serif;
 --sans:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif}
 *{box-sizing:border-box}
@@ -307,15 +307,14 @@ html{background:var(--bg);color-scheme:dark}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
 html[data-lang=en] [data-l=zh],html[data-lang=zh] [data-l=en]{display:none}
 a{color:inherit;text-decoration:none}
-.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;height:52px;padding:0 32px;background:rgba(13,14,17,.82);backdrop-filter:saturate(140%) blur(14px);-webkit-backdrop-filter:saturate(140%) blur(14px);border-bottom:1px solid var(--line);font-size:13px}
-.brand{display:inline-flex;align-items:center;gap:8px;font-weight:600}
-.brand svg{width:14px;height:14px;fill:none;stroke:var(--accent);stroke-width:1.4}
-.brand circle{fill:var(--accent);stroke:none}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;height:52px;padding:0 32px;background:rgba(7,11,20,.82);backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid var(--line);font-size:13px}
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:650;font-size:14px;letter-spacing:-.01em}
+.brand svg{width:22px;height:22px;flex:none;display:block}
 .bar .tag{padding-left:14px;border-left:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--ink-3)}
 .bar .sp{flex:1}
 .nav{display:flex;gap:2px}
 .nav a{padding:6px 11px;border-radius:7px;color:var(--ink-3);transition:color .2s,background .2s}
-.nav a:hover{color:var(--ink);background:rgba(236,232,225,.06)}
+.nav a:hover{color:var(--ink);background:rgba(160,186,232,.08)}
 .nav a.on{color:var(--ink)}
 .seg{display:inline-flex;height:30px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .seg button{padding:0 11px;border:0;background:none;font:12px var(--sans);color:var(--ink-3);cursor:pointer}
@@ -324,7 +323,7 @@ a{color:inherit;text-decoration:none}
 html[data-lang=en] .seg [data-set=en],html[data-lang=zh] .seg [data-set=zh]{background:var(--ink);color:var(--bg)}
 .wrap{max-width:1320px;margin:0 auto;padding:0 32px}
 .hero{position:relative;padding:96px 0 64px}
-.hero::before{content:'';position:absolute;inset:0 -200px;pointer-events:none;background:radial-gradient(620px 360px at 78% 30%,rgba(233,184,114,.1),transparent 70%),radial-gradient(rgba(236,232,225,.11) 1px,transparent 1.2px) 0 0/26px 26px;-webkit-mask-image:radial-gradient(900px 480px at 70% 30%,#000 15%,transparent 78%);mask-image:radial-gradient(900px 480px at 70% 30%,#000 15%,transparent 78%)}
+.hero::before{content:'';position:absolute;inset:0 -200px;pointer-events:none;background:radial-gradient(620px 360px at 78% 30%,rgba(104,165,252,.15),transparent 70%),radial-gradient(460px 320px at 20% 60%,rgba(139,123,255,.09),transparent 70%),radial-gradient(rgba(160,186,232,.16) 1px,transparent 1.2px) 0 0/26px 26px;-webkit-mask-image:radial-gradient(900px 480px at 70% 30%,#000 15%,transparent 78%);mask-image:radial-gradient(900px 480px at 70% 30%,#000 15%,transparent 78%)}
 .hero>*{position:relative;animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
 .eyebrow{margin:0 0 24px;font:11px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
 h1{max-width:15ch;margin:0 0 28px;font:400 clamp(44px,6.6vw,96px)/1.02 var(--serif);letter-spacing:-.022em;text-wrap:balance}
@@ -348,7 +347,7 @@ html[data-lang=zh] h1{max-width:11em;line-height:1.14;letter-spacing:0}
 .card h2{max-width:calc(100% - 150px);margin:0 0 18px;font:400 56px/1 var(--serif);letter-spacing:-.02em;overflow-wrap:anywhere}
 .headline{max-width:calc(100% - 120px);margin:0 0 26px;font-size:14.5px;line-height:1.65;color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden}
 .coverage{display:grid;grid-template-columns:repeat(11,1fr);gap:4px;margin-top:auto}
-.coverage i{height:6px;border-radius:3px;background:rgba(236,232,225,.08)}
+.coverage i{height:6px;border-radius:3px;background:rgba(160,186,232,.12)}
 .coverage i.on{background:var(--s)}
 .covered{margin:10px 0 20px;font-size:12px;color:var(--ink-4)}
 dl{display:flex;margin:0;border-top:1px solid var(--line)}
@@ -391,12 +390,13 @@ function renderIndex(entries, { homeUrl } = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Elpis Context — Gallery</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233574e2'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 7 24.5 11.5 16 16 7.5 11.5Z'/%3E%3Cpath d='M7.5 16 16 20.5 24.5 16'/%3E%3Cpath d='M7.5 20.5 16 25 24.5 20.5'/%3E%3C/g%3E%3C/svg%3E">
 <meta name="description" content="Engineering knowledge dossiers of open-source projects, each item backed by evidence in the code. Generated by Elpis Context.">
 <style>${INDEX_STYLE}</style>
 </head>
 <body>
 <header class="bar">
-  <a class="brand"${homeUrl ? ` href="${escapeHtml(homeUrl)}"` : ''}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 8 8 15 1 8Z"/><circle cx="8" cy="8" r="2"/></svg>Elpis Context</a>
+  <a class="brand"${homeUrl ? ` href="${escapeHtml(homeUrl)}"` : ''}><svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><g fill="none" stroke="var(--bg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7 24.5 11.5 16 16 7.5 11.5Z"/><path d="M7.5 16 16 20.5 24.5 16"/><path d="M7.5 20.5 16 25 24.5 20.5"/></g></svg>Elpis Context</a>
   <span class="tag">${both('Gallery', '画廊')}</span>
   <span class="sp"></span>
   ${

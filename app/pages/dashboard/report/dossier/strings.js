@@ -6,7 +6,8 @@ import { lang } from '../i18n.js';
 const en = {
   brand: 'Elpis Context',
   tagline: 'Understand the knowledge behind every project',
-  back: 'Analyses',
+  home: 'Home',
+  path: 'Page path',
   gallery: 'Gallery',
   search: 'Filter knowledge…',
   exportJson: 'JSON',
@@ -131,7 +132,8 @@ const en = {
 const zh = {
   brand: 'Elpis Context',
   tagline: '理解每个项目背后的知识',
-  back: '分析列表',
+  home: '首页',
+  path: '页面路径',
   gallery: '画廊',
   search: '筛选知识…',
   exportJson: 'JSON',

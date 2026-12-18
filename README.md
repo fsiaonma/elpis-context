@@ -47,7 +47,7 @@ cp config/config.local.example.js config/config.local.js   # put your model key 
 npm start
 ```
 
-Open <http://127.0.0.1:8080>, choose **New analysis**, and give it a GitHub address or a local path.
+Open <http://127.0.0.1:8084>, choose **New analysis**, and give it a GitHub address or a local path.
 
 The default configuration points to [DashScope](https://bailian.console.aliyun.com/). Any OpenAI-compatible service works: set `baseURL`, `model` and `apiKey` of the model entry in `config/config.local.js`. That file is ignored by git.
 

@@ -207,7 +207,7 @@ h3 {
   code {
     padding: 1px 5px;
     border-radius: 4px;
-    background: rgba(236, 232, 225, 0.07);
+    background: rgba(160, 186, 232, 0.11);
     font-family: @mono;
     font-size: 12.5px;
     color: var(--ink);

@@ -42,6 +42,6 @@ onMounted(async () => {
   padding: 120px 24px;
   text-align: center;
   font: 15px/1.6 -apple-system, 'Segoe UI', 'PingFang SC', sans-serif;
-  color: #948f87;
+  color: #8b9bb8;
 }
 </style>

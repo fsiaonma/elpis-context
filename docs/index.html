@@ -5,12 +5,13 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="color-scheme" content="dark">
 	<title>Elpis Context · Understand the knowledge behind every project</title>
+	<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233574e2'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 7 24.5 11.5 16 16 7.5 11.5Z'/%3E%3Cpath d='M7.5 16 16 20.5 24.5 16'/%3E%3Cpath d='M7.5 20.5 16 25 24.5 20.5'/%3E%3C/g%3E%3C/svg%3E">
 	<meta name="description" content="Give it a repository, get an engineering knowledge dossier: what the project is, how it is divided, the rules it enforces and why it was built that way. Every item cites the files and lines it rests on. Built on Elpis.">
 	<link rel="stylesheet" href="site/site.css">
 </head>
 <body>
 	<header class="bar">
-		<a class="brand" href="./"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 8 8 15 1 8Z"/><circle cx="8" cy="8" r="2"/></svg>Elpis Context</a>
+		<a class="brand" href="./"><svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><g fill="none" stroke="var(--bg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7 24.5 11.5 16 16 7.5 11.5Z"/><path d="M7.5 16 16 20.5 24.5 16"/><path d="M7.5 20.5 16 25 24.5 20.5"/></g></svg>Elpis Context</a>
 		<span class="sp"></span>
 		<nav class="nav">
 			<a class="on" href="./"><span data-l="en">Home</span><span data-l="zh">首页</span></a>
@@ -79,10 +80,10 @@
 						<span data-l="zh">每一条都标明来源和可信程度。模型推断出来的结论，永远不会被标成“已验证”。</span>
 					</p>
 					<div class="badges">
-						<span class="badge" style="--c:#8fd16f"><i></i>documented</span>
-						<span class="badge" style="--c:#6fb6ff"><i></i>static</span>
-						<span class="badge" style="--c:#e9b872"><i></i>inferred</span>
-						<span class="badge" style="--c:#f0806a"><i></i>needs review</span>
+						<span class="badge" style="--c:#4ade80"><i></i>documented</span>
+						<span class="badge" style="--c:#5ee6ff"><i></i>static</span>
+						<span class="badge" style="--c:#68a5fc"><i></i>inferred</span>
+						<span class="badge" style="--c:#f87171"><i></i>needs review</span>
 					</div>
 				</article>
 				<article class="promise">
@@ -106,8 +107,8 @@
 				</p>
 			</div>
 			<div class="chapters">
-				<article class="chapter" style="--c:#e9b872"><small><i></i>01</small><h3><span data-l="en">Project overview</span><span data-l="zh">项目概览</span></h3><p><span data-l="en">What is this, who is it for, and what does it deliberately not do?</span><span data-l="zh">这是什么、给谁用、刻意不做什么？</span></p></article>
-				<article class="chapter" style="--c:#6fb6ff"><small><i></i>02</small><h3><span data-l="en">Domain map</span><span data-l="zh">领域地图</span></h3><p><span data-l="en">Which functional areas does it have, and how do they work together?</span><span data-l="zh">它分成哪些功能领域，彼此怎么配合？</span></p></article>
+				<article class="chapter" style="--c:#68a5fc"><small><i></i>01</small><h3><span data-l="en">Project overview</span><span data-l="zh">项目概览</span></h3><p><span data-l="en">What is this, who is it for, and what does it deliberately not do?</span><span data-l="zh">这是什么、给谁用、刻意不做什么？</span></p></article>
+				<article class="chapter" style="--c:#5ee6ff"><small><i></i>02</small><h3><span data-l="en">Domain map</span><span data-l="zh">领域地图</span></h3><p><span data-l="en">Which functional areas does it have, and how do they work together?</span><span data-l="zh">它分成哪些功能领域，彼此怎么配合？</span></p></article>
 				<article class="chapter" style="--c:#7fd1c1"><small><i></i>03</small><h3><span data-l="en">Module knowledge</span><span data-l="zh">模块知识</span></h3><p><span data-l="en">Which packages matter, what is each one's role, and where does it start?</span><span data-l="zh">哪些模块重要，各自负责什么，从哪个文件看起？</span></p></article>
 				<article class="chapter" style="--c:#f0806a"><small><i></i>04</small><h3><span data-l="en">Rules</span><span data-l="zh">业务规则</span></h3><p><span data-l="en">Which behaviours and invariants must hold, and where are they enforced?</span><span data-l="zh">哪些行为和约束必须成立，在哪里被强制执行？</span></p></article>
 				<article class="chapter" style="--c:#c79bf2"><small><i></i>05</small><h3><span data-l="en">Scenarios</span><span data-l="zh">业务场景</span></h3><p><span data-l="en">What happens, step by step, from a trigger to its result?</span><span data-l="zh">从触发到结果，一步一步发生了什么？</span></p></article>
@@ -152,7 +153,7 @@ cd elpis-context &amp;&amp; npm install
 <span data-l="en"><span># the model that reads the code</span></span><span data-l="zh"><span># 配置读代码的模型</span></span>
 cp config/config.local.example.js config/config.local.js
 
-npm start   <span data-l="en"><span># http://127.0.0.1:8080</span></span><span data-l="zh"><span># 打开 http://127.0.0.1:8080</span></span></pre></div>
+npm start   <span data-l="en"><span># http://127.0.0.1:8084</span></span><span data-l="zh"><span># 打开 http://127.0.0.1:8084</span></span></pre></div>
 					<p>
 						<span data-l="en">Put your key into <code>config/config.local.js</code>; the file is ignored by git. The default points to <a href="https://bailian.console.aliyun.com/" rel="noopener noreferrer">DashScope</a>; any OpenAI-compatible service works by setting <code>baseURL</code>, <code>model</code> and <code>apiKey</code>.</span>
 						<span data-l="zh">把 key 填进 <code>config/config.local.js</code>，这个文件不进 git。默认指向<a href="https://bailian.console.aliyun.com/" rel="noopener noreferrer">阿里云百炼</a>；任何兼容 OpenAI 接口的服务都可以用，设置 <code>baseURL</code>、<code>model</code>、<code>apiKey</code> 即可。</span>

@@ -1,0 +1,161 @@
+/*
+ * The look of every page in Elpis Context, sharing the navy palette of
+ * elpis-repomap (deep navy ground, cool ink and electric blue accent).
+ * Element Plus reads its colours from the variables set here, so its tables,
+ * alerts, tags and messages follow without being restyled one by one.
+ */
+
+:root.dark {
+  color-scheme: dark;
+
+  --ec-bg: #070b14;
+  --ec-surface: #0d1422;
+  --ec-surface-2: #121a2b;
+  --ec-canvas: #0b1220;
+  --ec-line: rgba(160, 186, 232, 0.14);
+  --ec-line-2: rgba(160, 186, 232, 0.3);
+  --ec-ink: #e8eefc;
+  --ec-ink-2: #c3cee3;
+  --ec-ink-3: #8b9bb8;
+  --ec-ink-4: #5f6f8c;
+  --ec-accent: #68a5fc;
+  --ec-accent-strong: #3574e2;
+  --ec-on-accent: #070b14;
+  --ec-violet: #8b7bff;
+  --ec-cyan: #5ee6ff;
+  --ec-ok: #4ade80;
+  --ec-warn: #fbbf24;
+  --ec-bad: #f87171;
+  --ec-info: #8b9bb8;
+
+  --ec-mono: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  --ec-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Songti SC', 'Noto Serif CJK SC', serif;
+  --ec-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+
+  /* Element Plus */
+  --el-bg-color: var(--ec-surface);
+  --el-bg-color-page: var(--ec-bg);
+  --el-bg-color-overlay: var(--ec-surface-2);
+  --el-mask-color: rgba(7, 11, 20, 0.72);
+  --el-overlay-color-lighter: rgba(3, 6, 12, 0.62);
+
+  --el-text-color-primary: var(--ec-ink);
+  --el-text-color-regular: var(--ec-ink-2);
+  --el-text-color-secondary: var(--ec-ink-3);
+  --el-text-color-placeholder: var(--ec-ink-4);
+  --el-text-color-disabled: #4a5873;
+
+  --el-border-color-darker: #3a4a6b;
+  --el-border-color-dark: #2f3d5c;
+  --el-border-color: #26324d;
+  --el-border-color-light: #1f2a42;
+  --el-border-color-lighter: #1a2439;
+  --el-border-color-extra-light: #151d2f;
+
+  --el-fill-color-darker: #253250;
+  --el-fill-color-dark: #1f2b45;
+  --el-fill-color: #1a2439;
+  --el-fill-color-light: #151e31;
+  --el-fill-color-lighter: #111929;
+  --el-fill-color-extra-light: #0e1524;
+  --el-fill-color-blank: transparent;
+
+  /* The accent, and its steps towards the ground. */
+  --el-color-primary: #68a5fc;
+  --el-color-primary-rgb: 104, 165, 252;
+  --el-color-primary-light-3: #4f7fc6;
+  --el-color-primary-light-5: #3d6199;
+  --el-color-primary-light-7: #2a426b;
+  --el-color-primary-light-8: #203354;
+  --el-color-primary-light-9: #17243d;
+  --el-color-primary-dark-2: #8dbbfd;
+
+  --el-color-success: #4ade80;
+  --el-color-success-light-3: #37a362;
+  --el-color-success-light-5: #2a7a4d;
+  --el-color-success-light-7: #1d5238;
+  --el-color-success-light-8: #173f2f;
+  --el-color-success-light-9: #112b25;
+  --el-color-warning: #fbbf24;
+  --el-color-warning-light-3: #b48a21;
+  --el-color-warning-light-5: #86681f;
+  --el-color-warning-light-7: #58461d;
+  --el-color-warning-light-8: #41351c;
+  --el-color-warning-light-9: #2a241b;
+  --el-color-danger: #f87171;
+  --el-color-danger-light-3: #b2545a;
+  --el-color-danger-light-5: #84414a;
+  --el-color-danger-light-7: #562e3b;
+  --el-color-danger-light-8: #3f2433;
+  --el-color-danger-light-9: #281b2c;
+  --el-color-error: #f87171;
+  --el-color-error-light-3: #b2545a;
+  --el-color-error-light-5: #84414a;
+  --el-color-error-light-7: #562e3b;
+  --el-color-error-light-8: #3f2433;
+  --el-color-error-light-9: #281b2c;
+  --el-color-info: #8b9bb8;
+  --el-color-info-light-3: #677590;
+  --el-color-info-light-5: #4f5b74;
+  --el-color-info-light-7: #374158;
+  --el-color-info-light-8: #2b344a;
+  --el-color-info-light-9: #1f273c;
+
+  --el-box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --el-box-shadow-light: 0 10px 30px rgba(0, 0, 0, 0.4);
+  --el-font-family: var(--ec-sans);
+}
+
+:root.dark body {
+  background: var(--ec-bg);
+  color: var(--ec-ink);
+  font-family: var(--ec-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:root.dark ::selection {
+  background: rgba(104, 165, 252, 0.38);
+  color: #fff;
+}
+
+:root.dark * {
+  scrollbar-width: thin;
+  scrollbar-color: #2b3855 transparent;
+}
+
+/* A filled primary button: white on a blue deep enough to read. */
+:root.dark .el-button--primary:not(.is-link):not(.is-text),
+:root.dark .el-button--primary.is-plain:not(.is-link):not(.is-text) {
+  --el-button-text-color: #fff;
+  --el-button-bg-color: var(--ec-accent-strong);
+  --el-button-border-color: var(--ec-accent-strong);
+  --el-button-hover-text-color: #fff;
+  --el-button-hover-bg-color: #4a86ec;
+  --el-button-hover-border-color: #4a86ec;
+  --el-button-active-text-color: #fff;
+  --el-button-active-bg-color: #2a63c4;
+  --el-button-active-border-color: #2a63c4;
+  box-shadow: 0 6px 18px rgba(53, 116, 226, 0.28);
+}
+
+:root.dark .el-button--primary.is-link,
+:root.dark .el-button--primary.is-text {
+  --el-button-text-color: #8dbbfd;
+  --el-button-hover-text-color: #b3d1fe;
+  --el-button-active-text-color: #b3d1fe;
+  --el-button-hover-link-text-color: #b3d1fe;
+}
+
+/*
+ * The frame of the dashboard. The product name in each page's own bar returns
+ * to the list of analyses, so the header of the frame (a logo and a one-item
+ * menu) only takes room. The frame's minimum width goes with it: the pages are
+ * laid out for narrow windows as well.
+ */
+:root.dark .header-container {
+  min-width: 0;
+}
+
+:root.dark .header-container > .el-header {
+  display: none;
+}

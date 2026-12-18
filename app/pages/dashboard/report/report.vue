@@ -1,17 +1,22 @@
 <template>
   <div class="report-page" :class="{ 'is-dossier': dossierMode }" v-loading="loading">
+    <page-bar
+      v-if="!dossierMode"
+      :home="!isStatic"
+      :crumbs="crumbs"
+    />
+
     <header class="page-header" v-if="meta && !dossierMode">
-      <div>
-        <el-button v-if="!isStatic" text @click="goBack">{{ t('report.back') }}</el-button>
-        <h1>{{ meta.repoName }}</h1>
-        <p class="meta-line">
-          <span>{{ tOr(`report.source.${meta.source}`, meta.source) }}</span>
-          <span v-if="meta.commit">· {{ shortCommit }}</span>
-        </p>
-      </div>
-      <div class="header-side">
-        <lang-switch />
-        <el-tag :type="statusType" class="status-tag" :data-status="meta.status">{{ statusText }}</el-tag>
+      <p class="eyebrow">
+        <span class="source">{{ tOr(`report.source.${meta.source}`, meta.source) }}</span>
+        <span v-if="meta.commit">@{{ shortCommit }}</span>
+      </p>
+      <div class="title-row">
+        <h1>
+          <span v-if="repoOwner" class="owner">{{ repoOwner }} /</span>
+          <span>{{ repoTitle }}</span>
+        </h1>
+        <status-pill :status="meta.status" />
       </div>
     </header>
 
@@ -24,16 +29,17 @@
       class="banner"
     />
 
-    <progress-panel
-      v-if="meta && meta.status !== 'done' && stages.length > 0"
-      :report="report"
-      :error="meta.status === 'failed' ? meta.error : null"
-      :status="meta.status"
-      :stages="stages"
-      :activity="activity"
-      :stopping="stopping"
-      @stop="stop"
-    />
+    <div v-if="meta && meta.status !== 'done' && stages.length > 0" class="progress-row">
+      <progress-panel
+        :report="report"
+        :error="meta.status === 'failed' ? meta.error : null"
+        :status="meta.status"
+        :stages="stages"
+        :activity="activity"
+        :stopping="stopping"
+        @stop="stop"
+      />
+    </div>
     <el-alert
       v-else-if="meta?.status === 'running'"
       type="info"
@@ -196,12 +202,13 @@ import DepGraph from './dep-graph.vue';
 import EvidencePanel from './evidence-panel.vue';
 import FlowsSection from './flows-section.vue';
 import { errorText, formatDuration, formatNumber, lang, localize, t, tOr, translationState } from './i18n.js';
-import LangSwitch from './lang-switch.vue';
 import ProgressPanel from './progress-panel.vue';
 import { watchProgress } from './progress-stream.js';
 import SetupSection from './setup-section.vue';
 import StackSection from './stack-section.vue';
 import StructureSection from './structure-section.vue';
+import PageBar from '../common/page-bar.vue';
+import StatusPill from '../common/status-pill.vue';
 import ContextDossier from './dossier/dossier.vue';
 
 const route = useRoute();
@@ -231,14 +238,18 @@ const galaxyRef = ref(null);
 // Used by verification scripts to select a node or an edge without a mouse.
 defineExpose({ architectureRef, flowsRef, galaxyRef });
 
+const crumbs = computed(() => (meta.value?.repoName ? [{ label: meta.value.repoName }] : []));
+
 const shortCommit = computed(() => (meta.value?.commit ? meta.value.commit.slice(0, 7) : ''));
-const statusType = computed(() => {
-  if (meta.value?.status === 'done') return 'success';
-  if (meta.value?.status === 'failed') return 'danger';
-  if (meta.value?.status === 'cancelled') return 'warning';
-  return 'info';
+// "owner / name" for a repository on GitHub; the name alone for a local directory.
+const repoOwner = computed(() => {
+  const name = String(meta.value?.repoName ?? '');
+  return meta.value?.source === 'github' && name.indexOf('/') > 0 ? name.slice(0, name.indexOf('/')) : '';
 });
-const statusText = computed(() => (meta.value?.status ? t(`report.status.${meta.value.status}`) : ''));
+const repoTitle = computed(() => {
+  const name = String(meta.value?.repoName ?? '');
+  return repoOwner.value ? name.slice(repoOwner.value.length + 1) : name;
+});
 
 // What is selected carries words of the language it was picked in.
 watch(lang, () => {
@@ -440,40 +451,76 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="less" scoped>
-.report-page.is-dossier {
-  padding: 0;
-}
-
 .report-page {
-  min-height: calc(100vh - 64px);
-  padding: 20px 24px 40px;
+  min-height: 100vh;
   box-sizing: border-box;
   /* Set here rather than left to the browser's canvas, so that the text colours always have their background. */
-  background: var(--el-bg-color);
+  background: var(--ec-bg, var(--el-bg-color-page));
   color: var(--el-text-color-primary);
+  font-family: var(--ec-sans);
+}
+
+/* Everything under the bar keeps the same margins; the bar itself runs from edge to edge. */
+.report-page:not(.is-dossier) > :not(.page-bar):not(.dossier) {
+  width: calc(100% - 64px);
+  max-width: 1320px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.report-page:not(.is-dossier) > :last-child {
+  margin-bottom: 64px;
 }
 
 .page-header {
+  padding: 44px 0 26px;
+}
+
+.eyebrow {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-family: var(--ec-mono);
+  font-size: 11.5px;
+  color: var(--ec-ink-3);
+
+  .source {
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  span + span::before {
+    content: '·';
+    margin-right: 10px;
+  }
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
 }
 
 h1 {
-  margin: 4px 0 6px;
-  font-size: 24px;
-  font-weight: 650;
-}
-
-.meta-line {
-  margin: 0;
-  color: var(--el-text-color-secondary);
-  font-size: 13px;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  font-family: var(--ec-serif);
+  font-size: clamp(30px, 4vw, 44px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+
+  .owner {
+    font-family: var(--ec-mono);
+    font-size: 15px;
+    letter-spacing: 0;
+    color: var(--ec-ink-3);
+  }
 }
 
 .banner {
@@ -495,14 +542,7 @@ h1 {
 }
 
 .legend-rejected {
-  color: #b91c1c;
-}
-
-.header-side {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
+  color: var(--ec-bad, #f87171);
 }
 
 .translation-run {
@@ -549,18 +589,18 @@ h1 {
 }
 
 .source-tag[data-source='static'] {
-  color: #067a46;
-  background: rgba(6, 122, 70, 0.12);
+  color: var(--ec-ok, #4ade80);
+  background: rgba(74, 222, 128, 0.12);
 }
 
 .source-tag[data-source='inferred'] {
-  color: #8a5b00;
-  background: rgba(180, 120, 0, 0.14);
+  color: var(--ec-warn, #fbbf24);
+  background: rgba(251, 191, 36, 0.13);
 }
 
 .source-tag[data-source='verified'] {
-  color: #1d4ed8;
-  background: rgba(29, 78, 216, 0.12);
+  color: #8dbbfd;
+  background: rgba(104, 165, 252, 0.15);
 }
 
 .body {

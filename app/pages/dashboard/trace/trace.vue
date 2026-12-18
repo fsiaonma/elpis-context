@@ -1,10 +1,8 @@
 <template>
   <div class="trace-page" v-loading="loading">
+    <page-bar :home="!isStatic" :crumbs="crumbs" />
+
     <header class="page-header">
-      <div class="top-row">
-        <el-button v-if="route.query.analysis" text @click="goBack">{{ t('trace.back') }}</el-button>
-        <lang-switch class="switch" />
-      </div>
       <h1>{{ t('trace.title') }}</h1>
       <p v-if="run" class="meta-line">
         <span>{{ t('trace.agent') }} <code>{{ run.agentName }}</code></span>
@@ -84,10 +82,10 @@
 
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { fetchRun } from '../report/data-source.js';
+import { useRoute } from 'vue-router';
+import { fetchAnalysis, fetchRun, isStatic } from '../report/data-source.js';
 import { formatNumber, t } from '../report/i18n.js';
-import LangSwitch from '../report/lang-switch.vue';
+import PageBar from '../common/page-bar.vue';
 
 /**
  * Replays one agent run from the copy kept with its analysis; runs recorded
@@ -96,7 +94,6 @@ import LangSwitch from '../report/lang-switch.vue';
  * the earlier steps that read the files it cites.
  */
 const route = useRoute();
-const router = useRouter();
 
 const loading = ref(false);
 // A key of the page's texts, so that the message follows the language of the page.
@@ -229,11 +226,37 @@ const tokens = computed(() =>
   (run.value?.steps ?? []).reduce((sum, step) => sum + (step.type === 'plan' ? step.usage?.totalTokens ?? 0 : 0), 0),
 );
 
-function goBack() {
-  router.push({
-    path: '/view/dashboard/report',
-    query: { proj_key: route.query.proj_key, id: route.query.analysis },
-  });
+const repoName = ref('');
+
+/** The page you came from, then this page. The repository name is read from its analysis. */
+const crumbs = computed(() => {
+  const items = [];
+  const analysis = route.query.analysis;
+  if (typeof analysis === 'string' && analysis !== '') {
+    const report = { label: repoName.value || t('nav.report') };
+    if (!isStatic) {
+      report.to = {
+        path: '/view/dashboard/report',
+        query: { proj_key: route.query.proj_key, id: analysis },
+      };
+    }
+    items.push(report);
+  }
+  items.push({ label: t('trace.title') });
+  return items;
+});
+
+async function loadRepoName() {
+  const id = route.query.analysis;
+  repoName.value = '';
+  if (typeof id !== 'string' || id === '') {
+    return;
+  }
+  const res = await fetchAnalysis(id);
+  if (route.query.analysis !== id) {
+    return;
+  }
+  repoName.value = res?.data?.meta?.repoName || '';
 }
 
 async function load() {
@@ -257,30 +280,41 @@ async function load() {
 }
 
 watch(() => [route.query.runId, route.query.claim], load, { immediate: true });
+watch(() => route.query.analysis, loadRepoName, { immediate: true });
 </script>
 
 <style lang="less" scoped>
 .trace-page {
-  min-height: calc(100vh - 64px);
-  padding: 20px 24px 60px;
+  min-height: 100vh;
   box-sizing: border-box;
-  max-width: 1100px;
+  background: var(--ec-bg, var(--el-bg-color-page));
+  color: var(--el-text-color-primary);
+  font-family: var(--ec-sans);
 }
 
-.top-row {
-  display: flex;
-  align-items: center;
-  min-height: 28px;
-}
-
-.top-row .switch {
+/* Everything under the bar is one column; the bar itself runs from edge to edge. */
+.trace-page > :not(.page-bar) {
+  width: calc(100% - 64px);
+  max-width: 1040px;
   margin-left: auto;
+  margin-right: auto;
+}
+
+.trace-page > :last-child {
+  margin-bottom: 72px;
+}
+
+.page-header {
+  padding: 44px 0 8px;
 }
 
 h1 {
-  margin: 4px 0 6px;
-  font-size: 24px;
-  font-weight: 650;
+  margin: 0 0 14px;
+  font-family: var(--ec-serif);
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
 
 .meta-line,
@@ -288,9 +322,15 @@ h1 {
   margin: 0 0 6px;
   color: var(--el-text-color-secondary);
   font-size: 13px;
+  line-height: 1.6;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 6px 14px;
+}
+
+code {
+  font-family: var(--ec-mono);
+  font-size: 0.92em;
 }
 
 .banner {
@@ -299,19 +339,24 @@ h1 {
 
 .eyebrow {
   display: block;
-  margin: 8px 0 4px;
-  font-size: 11px;
+  margin: 8px 0 6px;
+  font-family: var(--ec-mono);
+  font-size: 10.5px;
   color: var(--el-text-color-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.12em;
 }
 
 .task {
-  margin: 14px 0;
-  padding: 10px 14px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 8px;
-  font-size: 13px;
+  box-sizing: border-box;
+  margin-top: 18px;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border: 1px solid var(--ec-line);
+  border-radius: 12px;
+  background: var(--ec-surface);
+  font-size: 13.5px;
+  line-height: 1.6;
 }
 
 .task p {
@@ -328,13 +373,14 @@ h1 {
 }
 
 .round {
-  border: 1px solid var(--el-border-color);
-  border-radius: 8px;
-  padding: 10px 14px;
+  border: 1px solid var(--ec-line);
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: var(--ec-surface);
 }
 
 .round.hit {
-  border-color: #b45309;
+  border-color: rgba(104, 165, 252, 0.55);
 }
 
 .round-head {
@@ -356,11 +402,11 @@ h1 {
 }
 
 .call.hit {
-  background: rgba(180, 120, 0, 0.12);
+  background: rgba(104, 165, 252, 0.1);
 }
 
 .call.related {
-  background: rgba(180, 120, 0, 0.05);
+  background: rgba(104, 165, 252, 0.05);
 }
 
 .call-head {
@@ -389,14 +435,14 @@ h1 {
 }
 
 .hit-badge {
-  color: #8a5b00;
-  background: rgba(180, 120, 0, 0.2);
+  color: var(--ec-accent);
+  background: rgba(104, 165, 252, 0.16);
   font-weight: 600;
 }
 
 .error-badge {
-  color: #b91c1c;
-  background: rgba(185, 28, 28, 0.1);
+  color: var(--ec-bad);
+  background: rgba(248, 113, 113, 0.12);
 }
 
 .block {
@@ -408,8 +454,9 @@ h1 {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.45;
-  background: #0f1115;
-  color: #d7dde5;
+  border: 1px solid var(--ec-line);
+  background: #0b1220;
+  color: var(--ec-ink-2);
   white-space: pre-wrap;
   word-break: break-word;
 }

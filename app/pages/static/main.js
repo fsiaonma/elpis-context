@@ -7,6 +7,7 @@
 
 import { createApp, h } from 'vue';
 import { RouterView, createRouter, createWebHashHistory } from 'vue-router';
+import '../dashboard/theme.css';
 import StaticReport from './static-report.vue';
 
 const REPORT = '/view/dashboard/report';

@@ -73,7 +73,7 @@ function drawNode(node, ctx, scale) {
   ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.lineWidth = 1.4 / scale;
-  ctx.strokeStyle = 'rgba(13,14,17,0.9)';
+  ctx.strokeStyle = 'rgba(7,11,20,0.9)';
   ctx.stroke();
 
   const labelled = hovered.value !== null ? neighbours.has(node.id) : named.has(node.id);
@@ -82,7 +82,7 @@ function drawNode(node, ctx, scale) {
     ctx.font = `${focus ? 600 : 400} ${size}px -apple-system, "Segoe UI", "PingFang SC", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = focus ? '#ffffff' : 'rgba(236,232,225,0.72)';
+    ctx.fillStyle = focus ? '#ffffff' : 'rgba(232,238,252,0.74)';
     ctx.fillText(shorten(node.name, focus ? 46 : props.nodes.length > 28 ? 14 : 24), node.x, node.y + r + 4 / scale);
   }
   ctx.restore();
@@ -150,12 +150,12 @@ function render() {
         ctx.fill();
       })
       .linkCurvature(0.14)
-      .linkColor((link) => (isHot(link) ? 'rgba(233,184,114,0.95)' : hovered.value ? 'rgba(236,232,225,0.05)' : 'rgba(236,232,225,0.16)'))
+      .linkColor((link) => (isHot(link) ? 'rgba(104,165,252,0.95)' : hovered.value ? 'rgba(160,186,232,0.06)' : 'rgba(160,186,232,0.2)'))
       .linkWidth((link) => (isHot(link) ? 1.6 : 0.8))
       .linkDirectionalParticles((link) => (still ? 0 : isHot(link) ? 3 : 1))
       .linkDirectionalParticleSpeed(0.0045)
       .linkDirectionalParticleWidth((link) => (isHot(link) ? 2.6 : 1.3))
-      .linkDirectionalParticleColor((link) => (isHot(link) ? '#e9b872' : 'rgba(236,232,225,0.5)'))
+      .linkDirectionalParticleColor((link) => (isHot(link) ? '#68a5fc' : 'rgba(160,186,232,0.55)'))
       .enableZoomInteraction(false)
       .enablePanInteraction(false)
       .onNodeHover((node) => {
@@ -240,7 +240,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   min-height: 20px;
   font-size: 12px;
-  color: #ece8e1;
+  color: #e8eefc;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.18s ease;
@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
 
 .tip-section {
   flex: none;
-  color: #8f8b84;
+  color: #8b9bb8;
   font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
   font-size: 10.5px;
   letter-spacing: 0.08em;

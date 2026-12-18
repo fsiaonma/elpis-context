@@ -4,26 +4,26 @@
 import { sourceUrl } from '../source-link.js';
 
 export const SECTIONS = [
-  { key: 'overview', no: '01', color: '#e9b872' },
-  { key: 'domainMap', no: '02', color: '#6fb6ff' },
+  { key: 'overview', no: '01', color: '#68a5fc' },
+  { key: 'domainMap', no: '02', color: '#5ee6ff' },
   { key: 'modules', no: '03', color: '#7fd1c1' },
-  { key: 'rules', no: '04', color: '#f0806a' },
+  { key: 'rules', no: '04', color: '#f87171' },
   { key: 'scenarios', no: '05', color: '#c79bf2' },
-  { key: 'dataApi', no: '06', color: '#8fd16f' },
+  { key: 'dataApi', no: '06', color: '#4ade80' },
   { key: 'decisions', no: '07', color: '#f2a0c4' },
-  { key: 'conventions', no: '08', color: '#b9b2a4' },
-  { key: 'evolution', no: '09', color: '#d9c36a' },
-  { key: 'onboarding', no: '10', color: '#9db4ff' },
-  { key: 'gaps', no: '11', color: '#ff6b6b' },
+  { key: 'conventions', no: '08', color: '#8b9bb8' },
+  { key: 'evolution', no: '09', color: '#fbbf24' },
+  { key: 'onboarding', no: '10', color: '#8b7bff' },
+  { key: 'gaps', no: '11', color: '#fb923c' },
 ];
 
-export const SOURCE_COLORS = { documented: '#7fd1a0', static: '#5fc9e8', inferred: '#9db4ff' };
+export const SOURCE_COLORS = { documented: '#4ade80', static: '#5ee6ff', inferred: '#68a5fc' };
 export const STATUS_COLORS = {
-  verified: '#7fd1a0',
-  inferred: '#9db4ff',
-  needs_review: '#f2c14e',
-  stale: '#8a8680',
-  contradicted: '#ff6b6b',
+  verified: '#4ade80',
+  inferred: '#68a5fc',
+  needs_review: '#fbbf24',
+  stale: '#5f6f8c',
+  contradicted: '#f87171',
 };
 export const STATUS_ORDER = ['verified', 'inferred', 'needs_review', 'stale', 'contradicted'];
 
@@ -37,7 +37,7 @@ export function displayRepoTitle(fullName) {
   return slash === -1 ? fullName : fullName.slice(slash + 1);
 }
 
-const FILE_COLORS = ['#e9b872', '#6fb6ff', '#7fd1c1', '#c79bf2', '#f0806a', '#8fd16f', '#f2a0c4', '#9db4ff', '#d9c36a', '#b9b2a4'];
+const FILE_COLORS = ['#68a5fc', '#5ee6ff', '#7fd1c1', '#8b7bff', '#f87171', '#4ade80', '#f2a0c4', '#c79bf2', '#fbbf24', '#8b9bb8'];
 
 /**
  * The report with its texts in `language`, when it has them. Evidence, ids and names of code stay as written.
@@ -124,7 +124,7 @@ export function buildModel(report) {
     for (const entity of item.entities ?? []) {
       const key = String(entity).trim();
       if (key === '') continue;
-      const entry = terms.get(key) ?? { text: key, count: 0, color: sectionOf.get(item.id)?.color ?? '#b9b2a4' };
+      const entry = terms.get(key) ?? { text: key, count: 0, color: sectionOf.get(item.id)?.color ?? '#8b9bb8' };
       entry.count += 1;
       terms.set(key, entry);
     }
@@ -165,11 +165,11 @@ function ledeOf(item) {
 // ---- charts ---------------------------------------------------------------
 
 const TOOLTIP = {
-  backgroundColor: '#16181c',
-  borderColor: 'rgba(236,232,225,0.14)',
+  backgroundColor: '#121a2b',
+  borderColor: 'rgba(160,186,232,0.2)',
   borderWidth: 1,
   padding: [8, 12],
-  textStyle: { color: '#ece8e1', fontSize: 12 },
+  textStyle: { color: '#e8eefc', fontSize: 12 },
   extraCssText: 'box-shadow:0 12px 32px rgba(0,0,0,.5);border-radius:8px;',
 };
 
@@ -193,9 +193,9 @@ export function flowOption(model, label) {
     const source = `s:${item.sourceType}`;
     const middle = `c:${section.key}`;
     const domain = `d:${item.domain || ''}`;
-    node(source, label.source(item.sourceType), SOURCE_COLORS[item.sourceType] ?? '#b9b2a4', 0);
+    node(source, label.source(item.sourceType), SOURCE_COLORS[item.sourceType] ?? '#8b9bb8', 0);
     node(middle, label.section(section.key), section.color, 1);
-    node(domain, item.domain || label.general, item.domain ? '#d8d3ca' : '#6f6c66', 2);
+    node(domain, item.domain || label.general, item.domain ? '#c3cee3' : '#5f6f8c', 2);
     link(source, middle);
     link(middle, domain);
   }
@@ -221,10 +221,10 @@ export function flowOption(model, label) {
         emphasis: { focus: 'adjacency' },
         lineStyle: { color: 'gradient', opacity: 0.28, curveness: 0.55 },
         label: {
-          color: '#cfcac1',
+          color: '#c3cee3',
           fontSize: 12,
           formatter: (params) => `${params.data.label}  {n|${params.value}}`,
-          rich: { n: { color: '#7d7a74', fontSize: 11 } },
+          rich: { n: { color: '#5f6f8c', fontSize: 11 } },
         },
         data: [...nodes.values()],
         links: [...links.values()],
@@ -268,15 +268,15 @@ export function filesOption(model) {
         radius: ['18%', '92%'],
         sort: undefined,
         nodeClick: false,
-        itemStyle: { borderColor: '#0d0e11', borderWidth: 2, borderRadius: 4 },
+        itemStyle: { borderColor: '#070b14', borderWidth: 2, borderRadius: 4 },
         emphasis: { focus: 'ancestor' },
         levels: [
           {},
-          { r0: '18%', r: '50%', label: { rotate: 'tangential', color: '#0d0e11', fontSize: 11, fontWeight: 600, minAngle: 14 } },
+          { r0: '18%', r: '50%', label: { rotate: 'tangential', color: '#070b14', fontSize: 11, fontWeight: 600, minAngle: 14 } },
           {
             r0: '52%',
             r: '92%',
-            label: { color: '#ece8e1', fontSize: 10, minAngle: 9, overflow: 'truncate', width: 82 },
+            label: { color: '#e8eefc', fontSize: 10, minAngle: 9, overflow: 'truncate', width: 82 },
           },
         ],
         data,

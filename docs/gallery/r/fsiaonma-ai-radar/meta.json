@@ -1,0 +1,76 @@
+{
+  "id": "20261218-170936-a9db0a",
+  "input": "https://github.com/fsiaonma/ai-radar",
+  "repoName": "fsiaonma/ai-radar",
+  "source": "github",
+  "language": "zh",
+  "commit": "721b02f6a64cf35e7d36f8ceafd693f4a84863f8",
+  "dirty": false,
+  "status": "done",
+  "stage": "agents",
+  "createdAt": "2026-12-18T17:09:36.679Z",
+  "updatedAt": "2026-12-18T17:22:55.289Z",
+  "progress": [
+    {
+      "key": "fetch",
+      "state": "done",
+      "startedAt": "2026-12-18T17:09:36.681Z",
+      "endedAt": "2026-12-18T17:09:39.655Z"
+    },
+    {
+      "key": "scan",
+      "state": "done",
+      "startedAt": "2026-12-18T17:09:39.656Z",
+      "endedAt": "2026-12-18T17:09:39.780Z"
+    },
+    {
+      "key": "collect",
+      "state": "done",
+      "startedAt": "2026-12-18T17:09:39.780Z",
+      "endedAt": "2026-12-18T17:09:39.784Z"
+    },
+    {
+      "key": "domains",
+      "state": "done",
+      "startedAt": "2026-12-18T17:09:39.786Z",
+      "endedAt": "2026-12-18T17:11:16.423Z"
+    },
+    {
+      "key": "knowledge",
+      "state": "done",
+      "startedAt": "2026-12-18T17:11:16.423Z",
+      "endedAt": "2026-12-18T17:15:19.071Z"
+    },
+    {
+      "key": "evidence",
+      "state": "done",
+      "startedAt": "2026-12-18T17:15:19.072Z",
+      "endedAt": "2026-12-18T17:15:19.097Z"
+    },
+    {
+      "key": "graph",
+      "state": "done",
+      "startedAt": "2026-12-18T17:15:19.098Z",
+      "endedAt": "2026-12-18T17:15:19.099Z"
+    },
+    {
+      "key": "report",
+      "state": "done",
+      "startedAt": "2026-12-18T17:15:19.100Z",
+      "endedAt": "2026-12-18T17:15:19.100Z"
+    },
+    {
+      "key": "assemble",
+      "state": "done",
+      "startedAt": "2026-12-18T17:15:19.101Z",
+      "endedAt": "2026-12-18T17:22:55.289Z"
+    }
+  ],
+  "knowledgeCount": 73,
+  "claims": {
+    "static": 0,
+    "inferred": 33,
+    "verified": 40,
+    "rejected": 0
+  }
+}

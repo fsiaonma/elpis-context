@@ -2,13 +2,14 @@
   <div ref="root" class="dossier" :class="{ 'is-scrolling': scrolling }">
     <!-- top bar -->
     <header class="bar">
-      <a v-if="staticMode && indexUrl" class="bar-back" :href="indexUrl">← {{ s('gallery') }}</a>
-      <button v-else-if="!staticMode" type="button" class="bar-back" @click="emit('back')">← {{ s('back') }}</button>
-      <span class="brand">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 8 8 15 1 8Z" /><circle cx="8" cy="8" r="2" /></svg>
-        {{ s('brand') }}
-      </span>
-      <span class="bar-repo">{{ view.repo?.name }}</span>
+      <a v-if="staticMode && indexUrl" class="brand-link" :href="indexUrl" :title="s('gallery')">
+        <brand-mark :label="s('brand')" />
+      </a>
+      <button v-else-if="!staticMode" type="button" class="brand-link" :title="s('home')" @click="emit('back')">
+        <brand-mark :label="s('brand')" />
+      </button>
+      <brand-mark v-else :label="s('brand')" />
+      <breadcrumbs class="bar-crumbs" :items="path" :label="s('path')" />
       <span class="spacer" />
       <label class="search">
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></svg>
@@ -325,6 +326,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { LANGUAGES, lang, setLang } from '../i18n.js';
+import BrandMark from '../../common/brand-mark.vue';
+import Breadcrumbs from '../../common/breadcrumbs.vue';
 import Chart from './chart.vue';
 import Constellation from './constellation.vue';
 import EntryRow from './entry-row.vue';
@@ -381,6 +384,7 @@ const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-red
 // The report in the language of the page, when it has that language.
 const localized = computed(() => localizeReport(props.report, lang.value));
 const view = computed(() => localized.value.report);
+const path = computed(() => (view.value.repo?.name ? [{ label: view.value.repo.name }] : []));
 const model = computed(() => buildModel(view.value));
 
 const owner = computed(() => {
@@ -417,7 +421,7 @@ const shown = computed(() =>
 const graphNodes = computed(() =>
   model.value.knowledge.map((item) => {
     const section = model.value.sectionOf.get(item.id);
-    return { id: item.id, name: item.title, color: section?.color ?? '#b9b2a4', section: section ? s(`sec.${section.key}`) : item.category };
+    return { id: item.id, name: item.title, color: section?.color ?? '#8b9bb8', section: section ? s(`sec.${section.key}`) : item.category };
   }),
 );
 const graphLinks = computed(() => model.value.links.map((relation) => ({ source: relation.fromId, target: relation.toId })));
@@ -459,7 +463,7 @@ const dots = computed(() => {
         percent,
         x: 2 + (slot / 30) * 96,
         y: 20 + Math.min(level, 6) * 9,
-        color: model.value.sectionOf.get(item.id)?.color ?? '#b9b2a4',
+        color: model.value.sectionOf.get(item.id)?.color ?? '#8b9bb8',
       };
     });
 });
@@ -643,16 +647,17 @@ onBeforeUnmount(() => {
 @wide: 1320px;
 
 .dossier {
-  --bg: #0d0e11;
-  --surface: #121418;
-  --surface-2: #181b20;
-  --line: rgba(236, 232, 225, 0.09);
-  --line-2: rgba(236, 232, 225, 0.24);
-  --ink: #f3efe8;
-  --ink-2: #c9c4bb;
-  --ink-3: #948f87;
-  --ink-4: #6b6862;
-  --accent: #e9b872;
+  --bg: #070b14;
+  --surface: #0d1422;
+  --surface-2: #121a2b;
+  --line: rgba(160, 186, 232, 0.14);
+  --line-2: rgba(160, 186, 232, 0.3);
+  --ink: #e8eefc;
+  --ink-2: #c3cee3;
+  --ink-3: #8b9bb8;
+  --ink-4: #5f6f8c;
+  --accent: #68a5fc;
+  --accent-strong: #3574e2;
 
   position: relative;
   min-height: 100vh;
@@ -722,17 +727,17 @@ a {
   max-width: @wide - 64px;
   margin: 0 auto 28px;
   padding: 12px 18px;
-  border: 1px solid rgba(233, 184, 114, 0.35);
+  border: 1px solid rgba(104, 165, 252, 0.35);
   border-radius: 12px;
-  background: rgba(233, 184, 114, 0.06);
+  background: rgba(104, 165, 252, 0.08);
   font-size: 13.5px;
   color: var(--ink-2);
 
   button {
     padding: 5px 14px;
     border-radius: 8px;
-    background: var(--accent);
-    color: var(--bg);
+    background: var(--accent-strong);
+    color: #fff;
     font-size: 13px;
     font-weight: 600;
 
@@ -746,7 +751,7 @@ a {
     flex-basis: 100%;
     font-style: normal;
     font-size: 12.5px;
-    color: #f0806a;
+    color: #f87171;
   }
 }
 
@@ -761,55 +766,34 @@ a {
   gap: 14px;
   height: 52px;
   padding: 0 32px;
-  background: rgba(13, 14, 17, 0.82);
-  backdrop-filter: saturate(140%) blur(14px);
-  -webkit-backdrop-filter: saturate(140%) blur(14px);
+  background: rgba(7, 11, 20, 0.82);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
   border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
 
-.bar-back {
-  color: var(--ink-3);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color 0.15s;
-
-  &:hover {
-    color: var(--ink);
-  }
-}
-
-.brand {
+.brand-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
+  flex: none;
+  text-decoration: none;
+  transition: opacity 0.15s;
 
-  svg {
-    width: 14px;
-    height: 14px;
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 1.4;
+  &:hover {
+    opacity: 0.82;
   }
 
-  circle {
-    fill: var(--accent);
-    stroke: none;
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 6px;
   }
 }
 
-.bar-repo {
-  padding-left: 14px;
-  border-left: 1px solid var(--line);
-  font-family: @mono;
-  font-size: 12px;
-  color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.bar-crumbs {
+  flex: none;
+  max-width: 42%;
 }
 
 .spacer {
@@ -879,7 +863,7 @@ a {
 
     &:hover {
       color: var(--ink);
-      background: rgba(236, 232, 225, 0.05);
+      background: rgba(160, 186, 232, 0.08);
     }
 
     &.on {
@@ -917,8 +901,9 @@ a {
     inset: 0 -200px;
     pointer-events: none;
     background:
-      radial-gradient(520px 380px at 76% 46%, rgba(233, 184, 114, 0.09), transparent 70%),
-      radial-gradient(rgba(236, 232, 225, 0.11) 1px, transparent 1.2px) 0 0 / 26px 26px;
+      radial-gradient(520px 380px at 76% 46%, rgba(104, 165, 252, 0.14), transparent 70%),
+      radial-gradient(460px 340px at 30% 24%, rgba(139, 123, 255, 0.09), transparent 70%),
+      radial-gradient(rgba(160, 186, 232, 0.16) 1px, transparent 1.2px) 0 0 / 26px 26px;
     -webkit-mask-image: radial-gradient(900px 520px at 70% 45%, #000 20%, transparent 78%);
     mask-image: radial-gradient(900px 520px at 70% 45%, #000 20%, transparent 78%);
   }
@@ -1105,7 +1090,7 @@ h1 {
     }
 
     &.warn b {
-      color: #f0806a;
+      color: #f87171;
     }
   }
 }
@@ -1359,7 +1344,7 @@ h1 {
     font-weight: 400;
     line-height: 0.86;
     letter-spacing: -0.03em;
-    color: #7fd1a0;
+    color: #4ade80;
   }
 
   small {
@@ -1435,7 +1420,7 @@ h1 {
     transition: box-shadow 0.15s ease;
 
     &:hover {
-      box-shadow: 0 0 0 3px rgba(236, 232, 225, 0.28);
+      box-shadow: 0 0 0 3px rgba(160, 186, 232, 0.3);
     }
   }
 
@@ -1668,7 +1653,7 @@ h1 {
   border: 1px solid var(--line);
   border-radius: 22px;
   background:
-    radial-gradient(500px 240px at 100% 0%, rgba(233, 184, 114, 0.08), transparent 70%),
+    radial-gradient(500px 240px at 100% 0%, rgba(104, 165, 252, 0.12), transparent 70%),
     linear-gradient(180deg, var(--surface-2), var(--surface));
   scroll-margin-top: 76px;
 }
@@ -1693,7 +1678,7 @@ h1 {
 
   &:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 4px rgba(233, 184, 114, 0.12);
+    box-shadow: 0 0 0 4px rgba(104, 165, 252, 0.16);
   }
 }
 
@@ -1855,8 +1840,7 @@ h1 {
     }
   }
 
-  .bar-repo,
-  .brand {
+  .bar-crumbs {
     display: none;
   }
 
