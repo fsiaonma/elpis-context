@@ -10,11 +10,11 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.12-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Built on Elpis](https://img.shields.io/badge/built%20on-Elpis-3574e2)](https://github.com/fsiaonma/elpis)
-[![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-222222?logo=github)](https://fsiaonma.github.io/elpis-context/)
+[![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-222222?logo=github)](https://fsiaonma.github.io/elpis-context/gallery/)
 
 [English](./README.md) · **简体中文**
 
-[在线官网](https://fsiaonma.github.io/elpis-context/) · [示例档案](https://fsiaonma.github.io/elpis-context/#analyses) · [快速开始](#快速开始) · [工作原理](#工作原理)
+[在线官网](https://fsiaonma.github.io/elpis-context/) · [在线体验](https://fsiaonma.github.io/elpis-context/gallery/) · [快速开始](#快速开始) · [工作原理](#工作原理)
 
 <br />
 
@@ -48,7 +48,7 @@ Elpis Context 做出三项明确承诺：
 | [`fsiaonma/elpis`](https://github.com/fsiaonma/elpis) | `4f1c764` | 78 | 188 | 98 | [查看 →](https://fsiaonma.github.io/elpis-context/gallery/r/fsiaonma-elpis/) |
 | [`fsiaonma/ai-radar`](https://github.com/fsiaonma/ai-radar) | `721b02f` | 73 | 186 | 92 | [查看 →](https://fsiaonma.github.io/elpis-context/gallery/r/fsiaonma-ai-radar/) |
 
-在[项目官网](https://fsiaonma.github.io/elpis-context/#analyses)查看完整分析列表。
+在[在线体验](https://fsiaonma.github.io/elpis-context/gallery/)查看完整示例档案。
 
 ## 档案里有什么
 

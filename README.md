@@ -10,11 +10,11 @@ Give it a GitHub repository or a local directory to produce a structured, biling
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.12-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Built on Elpis](https://img.shields.io/badge/built%20on-Elpis-3574e2)](https://github.com/fsiaonma/elpis)
-[![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-222222?logo=github)](https://fsiaonma.github.io/elpis-context/)
+[![Live Demo](https://img.shields.io/badge/demo-GitHub%20Pages-222222?logo=github)](https://fsiaonma.github.io/elpis-context/gallery/)
 
 **English** · [简体中文](./README.zh-CN.md)
 
-[Website](https://fsiaonma.github.io/elpis-context/) · [Live Dossiers](https://fsiaonma.github.io/elpis-context/#analyses) · [Quick Start](#quick-start) · [How It Works](#how-it-works)
+[Website](https://fsiaonma.github.io/elpis-context/) · [Live Demo](https://fsiaonma.github.io/elpis-context/gallery/) · [Quick Start](#quick-start) · [How It Works](#how-it-works)
 
 <br />
 
@@ -48,7 +48,7 @@ Browse dossiers published directly from Elpis Context output, with `report.json`
 | [`fsiaonma/elpis`](https://github.com/fsiaonma/elpis) | `4f1c764` | 78 | 188 | 98 | [Open →](https://fsiaonma.github.io/elpis-context/gallery/r/fsiaonma-elpis/) |
 | [`fsiaonma/ai-radar`](https://github.com/fsiaonma/ai-radar) | `721b02f` | 73 | 186 | 92 | [Open →](https://fsiaonma.github.io/elpis-context/gallery/r/fsiaonma-ai-radar/) |
 
-See the full list on the [project website](https://fsiaonma.github.io/elpis-context/#analyses).
+See the full list in the [live demo](https://fsiaonma.github.io/elpis-context/gallery/).
 
 ## What's Inside a Dossier
 
