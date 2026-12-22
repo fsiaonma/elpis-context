@@ -28,6 +28,7 @@
       <div class="seg">
         <button type="button" @click="exportJson">↓ {{ s('exportJson') }}</button>
         <button type="button" @click="exportMarkdown">↓ {{ s('exportMd') }}</button>
+        <button type="button" :disabled="exportingPdf" :title="s('exportPdfHint')" @click="exportPdf">↓ {{ exportingPdf ? s('exportingPdf') : s('exportPdf') }}</button>
       </div>
       <div class="progress" :style="{ transform: `scaleX(${progress})` }" />
     </header>
@@ -348,6 +349,8 @@ import {
   packMarkdown,
   reportMarkdown,
 } from './model.js';
+import { fetchRun } from '../data-source.js';
+import { buildKnowledgePdfHtml, collectRunIds, printHtmlAsPdf } from './pdf.js';
 import { countLabel, s } from './strings.js';
 
 const props = defineProps({
@@ -515,6 +518,32 @@ watch(query, async (next, previous) => {
     }
   }
 });
+
+const exportingPdf = ref(false);
+
+async function exportPdf() {
+  if (exportingPdf.value) return;
+  exportingPdf.value = true;
+  try {
+    const runIds = collectRunIds(props.report);
+    const loaded = await Promise.all(
+      runIds.map((runId) =>
+        fetchRun(props.report.id, runId)
+          .then((res) => (res?.success && res.data ? res.data : null))
+          .catch(() => null),
+      ),
+    );
+    const html = buildKnowledgePdfHtml({
+      report: props.report,
+      runs: loaded.filter(Boolean),
+      language: lang.value,
+      sectionTitle: (key) => s(`sec.${key}`),
+    });
+    printHtmlAsPdf(html, `${fileSlug(props.report.repo?.name)}.knowledge-base`);
+  } finally {
+    exportingPdf.value = false;
+  }
+}
 
 function exportJson() {
   download(`${fileSlug(props.report.repo?.name)}.knowledge.json`, `${JSON.stringify(props.report, null, 2)}\n`, 'application/json');
@@ -869,6 +898,11 @@ a {
     &.on {
       color: var(--bg);
       background: var(--ink);
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: wait;
     }
   }
 }
