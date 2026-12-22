@@ -11,9 +11,9 @@
           {
             "name": "Go",
             "type": "programming",
-            "files": 13,
-            "lines": 116,
-            "bytes": 1907,
+            "files": 12,
+            "lines": 113,
+            "bytes": 1873,
             "share": 1
           },
           {
@@ -54,8 +54,8 @@
           "name": "",
           "path": "",
           "type": "directory",
-          "files": 15,
-          "lines": 125,
+          "files": 14,
+          "lines": 122,
           "children": [
             {
               "name": "internal",
@@ -182,49 +182,6 @@
               ]
             },
             {
-              "name": "vendor",
-              "path": "vendor",
-              "type": "directory",
-              "files": 1,
-              "lines": 3,
-              "children": [
-                {
-                  "name": "github.com",
-                  "path": "vendor/github.com",
-                  "type": "directory",
-                  "files": 1,
-                  "lines": 3,
-                  "children": [
-                    {
-                      "name": "gin-gonic",
-                      "path": "vendor/github.com/gin-gonic",
-                      "type": "directory",
-                      "files": 1,
-                      "lines": 3,
-                      "children": [
-                        {
-                          "name": "gin",
-                          "path": "vendor/github.com/gin-gonic/gin",
-                          "type": "directory",
-                          "files": 1,
-                          "lines": 3,
-                          "children": [
-                            {
-                              "name": "gin.go",
-                              "path": "vendor/github.com/gin-gonic/gin/gin.go",
-                              "type": "file",
-                              "lines": 3,
-                              "language": "Go"
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
               "name": "README.md",
               "path": "README.md",
               "type": "file",
@@ -254,9 +211,9 @@
           ]
         },
         "totals": {
-          "directories": 10,
-          "files": 15,
-          "lines": 125
+          "directories": 6,
+          "files": 14,
+          "lines": 122
         }
       }
     },

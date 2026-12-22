@@ -4,6 +4,7 @@ import { RepoError } from './errors';
 export interface GitOptions {
   cwd?: string;
   timeoutMs?: number;
+  maxStdoutBytes?: number;
   /** Aborting it kills git; the call then rejects with the reason of the abort. */
   signal?: AbortSignal;
   /** Extra environment variables. Put credentials here, never in `args`. */
@@ -66,7 +67,15 @@ export function runGit(args: string[], options: GitOptions = {}): Promise<Buffer
           }, options.timeoutMs)
         : undefined;
 
-    child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk));
+    let bytes = 0;
+    child.stdout.on('data', (chunk: Buffer) => {
+      bytes += chunk.length;
+      if (options.maxStdoutBytes !== undefined && bytes > options.maxStdoutBytes) {
+        child.kill('SIGKILL');
+        return;
+      }
+      stdout.push(chunk);
+    });
     child.stderr.on('data', (chunk: Buffer) => {
       stderr += chunk.toString('utf-8');
     });
@@ -85,6 +94,10 @@ export function runGit(args: string[], options: GitOptions = {}): Promise<Buffer
       signal?.removeEventListener('abort', onAbort);
       if (signal?.aborted) {
         reject(signal.reason instanceof Error ? signal.reason : new Error('git was stopped.'));
+        return;
+      }
+      if (options.maxStdoutBytes !== undefined && bytes > options.maxStdoutBytes) {
+        reject(new Error('Git output exceeded the configured limit.'));
         return;
       }
       if (timedOut) {

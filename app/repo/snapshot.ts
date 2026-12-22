@@ -30,6 +30,8 @@ export interface SnapshotOptions {
   cloneTimeoutMs: number;
   /** GitHub token for private repositories. Passed to git through the environment only. */
   githubToken?: string;
+  /** Read optional history before discarding a shallow clone. Never persist its .git directory. */
+  onGitSnapshot?: (workDir: string) => Promise<void>;
   /** Aborting it stops a clone that is under way. */
   signal?: AbortSignal;
 }
@@ -439,10 +441,6 @@ export async function createSnapshot(
       } satisfies SnapshotFile;
     });
 
-    if (source.kind === 'github') {
-      await fs.rm(workDir, { recursive: true, force: true });
-    }
-
     const textFiles = files.filter((file) => file.kind === 'text');
     const manifest: SnapshotManifest = {
       schemaVersion: SNAPSHOT_SCHEMA_VERSION,
@@ -468,6 +466,12 @@ export async function createSnapshot(
     };
 
     await fs.writeFile(path.join(destDir, SNAPSHOT_MANIFEST), JSON.stringify(manifest));
+    if (commit && options.onGitSnapshot) {
+      await options.onGitSnapshot(workDir);
+    }
+    if (source.kind === 'github') {
+      await fs.rm(workDir, { recursive: true, force: true });
+    }
     return manifest;
   } catch (error) {
     await fs.rm(destDir, { recursive: true, force: true });

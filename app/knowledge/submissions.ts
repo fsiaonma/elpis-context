@@ -2,11 +2,14 @@ import { randomUUID } from 'crypto';
 import type {
   KnowledgeCategory,
   KnowledgeItem,
+  KnowledgeRejection,
   KnowledgeRelation,
   KnowledgeRelationType,
   KnowledgeSourceType,
   KnowledgeStatus,
 } from '../context/knowledge-types';
+import type { EvidenceLimits } from '../evidence/validator';
+import { DEFAULT_SUBMISSION_LIMITS } from '../inference/submissions';
 import type { SnapshotReader } from '../repo/snapshot-reader';
 import { validateKnowledgeBatch } from './validate-knowledge';
 
@@ -117,6 +120,8 @@ function parseRelation(raw: unknown, idPrefix: string, known: (id: string) => bo
 }
 
 export class KnowledgeSubmissions {
+  private readonly attempts = new Map<string, number>();
+  private readonly rejected: KnowledgeRejection[] = [];
   private readonly items = new Map<string, KnowledgeItem>();
   private readonly relations = new Map<string, KnowledgeRelation>();
   runId: string | undefined;
@@ -125,7 +130,14 @@ export class KnowledgeSubmissions {
     private readonly idPrefix: string,
     private readonly snapshot: SnapshotReader,
     private readonly existingIds: Set<string>,
+    private readonly maxAttempts = DEFAULT_SUBMISSION_LIMITS.maxAttempts,
+    private readonly evidence?: Partial<EvidenceLimits>,
   ) {}
+
+  /** Concurrent runs of one agent share submissions. Count each rejection once. */
+  takeRejections(): KnowledgeRejection[] {
+    return this.rejected.splice(0);
+  }
 
   getItems(): KnowledgeItem[] {
     return [...this.items.values()];
@@ -141,7 +153,9 @@ export class KnowledgeSubmissions {
     }
     const result: KnowledgeSubmitResult = { accepted: [], rejected: [], totals: { items: this.items.size, relations: this.relations.size } };
     if (!isRecord(input)) {
-      result.rejected.push({ problems: ['input must be an object.'] });
+      const problems = ['input must be an object.'];
+      this.rejected.push({ reasons: problems });
+      result.rejected.push({ problems });
       return result;
     }
     const now = new Date().toISOString();
@@ -154,6 +168,12 @@ export class KnowledgeSubmissions {
           const id = isRecord(raw) && typeof raw.id === 'string' ? raw.id : undefined;
           result.rejected.push({ ...(id !== undefined ? { id } : {}), problems: [item] });
         } else {
+          const attempts = this.attempts.get(item.id) ?? 0;
+          if (attempts >= this.maxAttempts) {
+            result.rejected.push({ id: item.id, problems: [`Submission limit reached (${this.maxAttempts} attempts).`] });
+            continue;
+          }
+          this.attempts.set(item.id, attempts + 1);
           parsed.push(item);
         }
       }
@@ -162,6 +182,7 @@ export class KnowledgeSubmissions {
       existingIds: new Set([...this.existingIds, ...this.items.keys()]),
       runId,
       quoteRequired: true,
+      evidence: this.evidence,
     });
     for (const item of accepted) {
       this.items.set(item.id, item);
@@ -179,6 +200,9 @@ export class KnowledgeSubmissions {
           this.relations.set(rel.id, rel);
         }
       }
+    }
+    for (const { id, problems } of result.rejected) {
+      this.rejected.push({ id, reasons: problems });
     }
     result.totals = { items: this.items.size, relations: this.relations.size };
     return result;

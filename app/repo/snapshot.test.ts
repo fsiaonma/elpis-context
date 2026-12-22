@@ -5,6 +5,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { after, before, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { extractGitEvolution } from '../analyzers/git-evolution';
+import { openSnapshot } from './snapshot-reader';
 import { RepoError } from './errors';
 import { createSnapshot, SnapshotLimits, SnapshotManifest } from './snapshot';
 import type { RepoSource } from './source';
@@ -224,7 +226,16 @@ test('GitHub source: clones, records the remote commit, and leaves no clone or t
     url: 'https://github.com/octo/demo',
     cloneUrl: pathToFileURL(bare).href,
   };
-  const { manifest, destDir } = await snapshot(source, LIMITS, token);
+  const destDir = nextDest();
+  const commits: string[] = [];
+  const manifest = await createSnapshot(source, {
+    destDir, limits: LIMITS, cloneTimeoutMs: 30_000, githubToken: token,
+    onGitSnapshot: async (workDir) => {
+      const items = await extractGitEvolution(workDir, await openSnapshot(destDir), 'test');
+      for (const item of items) commits.push(item.evidence[0].commit!);
+    },
+  });
+  assert.deepEqual(commits, [head]);
 
   assert.deepEqual(manifest.source, {
     kind: 'github',

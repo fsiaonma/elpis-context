@@ -4,15 +4,15 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
 import type { ConfigService } from '@fsiaonma/elpis/nest';
-import type { ArchitectureData, FlowsData } from '../../evidence/types';
+import { CONTEXT_SECTION_KEYS } from '../../context/knowledge-types';
+import { runContextFor, sessionOf } from '../../inference/session';
+import { gitText } from '../../repo/git';
 import { RepoError } from '../../repo/errors';
 import readFile from '../../skills/read-file.skill';
-import submitClaims from '../../skills/submit-claims.skill';
-import submitFlow from '../../skills/submit-flow.skill';
+import submitKnowledge from '../../skills/submit-knowledge.skill';
 import submitTranslations from '../../skills/submit-translations.skill';
 import { AgentRunner, AgentRunOutcome, AgentRunRequest } from './agent-runner';
 import { AnalysisService } from './analysis.service';
-import type { SetupData } from '../../evidence/types';
 import { AnalysisMeta, AnalysisStore } from './analysis.store';
 import { ProgressEvent, ProgressHub } from './progress';
 
@@ -22,7 +22,7 @@ let counter = 0;
 const originalIp = process.env.IP;
 
 before(async () => {
-  tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'repomap-service-')));
+  tmp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'context-service-')));
   project = path.join(tmp, 'project');
   await fs.mkdir(project);
   await fs.writeFile(path.join(project, 'a.ts'), "import { b } from './b';\nexport const a = b;\n");
@@ -41,14 +41,11 @@ after(async () => {
   await fs.rm(tmp, { recursive: true, force: true });
 });
 
-/** A service with its own data directory and the given `repomap` settings. */
-function setup(repomap: Record<string, unknown> = {}, runner?: AgentRunner) {
+/** A service with its own data directory and the given `context` settings. */
+function setup(context: Record<string, unknown> = {}, runner?: AgentRunner) {
   counter += 1;
   const dataDir = path.join(tmp, `data${counter}`);
-  const values: Record<string, unknown> = { 'repomap.dataDir': dataDir };
-  for (const [key, value] of Object.entries(repomap)) {
-    values[`repomap.${key}`] = value;
-  }
+  const values: Record<string, unknown> = { context: { ...context, dataDir }, 'context.dataDir': dataDir };
   const config = { get: (key: string) => values[key] } as unknown as ConfigService;
   const store = new AnalysisStore(config);
   const hub = new ProgressHub();
@@ -91,42 +88,6 @@ test('a local path on loopback is recorded as running, then done with a snapshot
   assert.deepEqual((await store.list()).map((meta) => meta.id), [created.id]);
   assert.ok(existsSync(path.join(dataDir, 'repos', created.id, 'snapshot.json')));
   assert.ok(existsSync(path.join(dataDir, 'repos', created.id, 'files', 'a.ts')));
-});
-
-test('a finished analysis has a report with the static parts, and says what is not there', async () => {
-  process.env.IP = '127.0.0.1';
-  const { store, service } = setup();
-
-  const created = await service.create(project, 'zh');
-  assert.equal(await store.getReport(created.id), null, 'no report before the analysis is done');
-  const settled = await waitUntilSettled(store, created.id);
-  assert.equal(settled.stage, 'static');
-  assert.deepEqual(settled.claims, { static: 1, inferred: 0, verified: 0, rejected: 0 });
-
-  const report = await store.getReport(created.id);
-  assert.ok(report);
-  assert.equal(report.id, created.id);
-  assert.equal(report.language, 'zh');
-  assert.equal(report.repo.source, 'local');
-  assert.equal(report.repo.path, project);
-  assert.deepEqual(report.stats.claims, { static: 1, inferred: 0, verified: 0 });
-
-  assert.equal(report.sections.stack.status, 'ready');
-  assert.equal(report.sections.structure.status, 'ready');
-  assert.equal(report.sections.structure.data?.totals.files, 2);
-  assert.equal(report.sections.dependencies.status, 'ready');
-  assert.deepEqual(report.sections.dependencies.graphIds, ['dependencies']);
-  assert.deepEqual(
-    report.graphs[0]?.edges.map((edge) => [edge.from, edge.to]),
-    [['f:a.ts', 'f:b.ts']],
-  );
-  assert.deepEqual(report.claims[0]?.evidence, [{ file: 'a.ts', startLine: 1, endLine: 1 }]);
-  assert.equal(report.snippets[0]?.lines[0], "import { b } from './b';");
-
-  for (const key of ['architecture', 'flows', 'setup'] as const) {
-    assert.equal(report.sections[key].status, 'unavailable');
-    assert.ok(report.sections[key].reason);
-  }
 });
 
 test('a local path is refused when the server listens beyond loopback', async () => {
@@ -208,546 +169,6 @@ test('ids that are not analysis ids never reach the file system', async () => {
   assert.equal(await store.get('../../etc'), null);
   assert.throws(() => store.snapshotDir('../../etc'));
 });
-
-// ---- the part of the pipeline that a model writes ----
-
-/**
- * Stands in for the model: runs a script that calls the real skills the way
- * elpis does, with the run context the pipeline passed.
- */
-type Script = (call: (skill: typeof readFile, input: unknown) => Promise<unknown>) => Promise<Partial<AgentRunOutcome>>;
-
-interface TranslationItem {
-  id: string;
-  label?: string;
-  text: string;
-}
-type TranslateScript = (
-  items: TranslationItem[],
-  submit: (input: unknown) => Promise<unknown>,
-) => Promise<Partial<AgentRunOutcome>>;
-
-/** A translation that passes the check: Chinese, with the code of the original still in it. */
-const inChinese = (item: TranslationItem): TranslationItem => ({
-  id: item.id,
-  ...(item.label !== undefined ? { label: `译·${item.label}` } : {}),
-  text: `译文：${item.text}`,
-});
-const translateAll: TranslateScript = async (items, submit) => {
-  await submit({ items: items.map(inChinese) });
-  return {};
-};
-
-class ScriptedRunner extends AgentRunner {
-  readonly requests: AgentRunRequest[] = [];
-
-  constructor(
-    private readonly script: Script,
-    private readonly ready = true,
-    /** What the flow tracer does. By default it looks and submits nothing. */
-    private readonly flowScript: Script = async () => ({}),
-    /** What the translator does with the items it is given. By default it translates all of them. */
-    private readonly translate: TranslateScript = translateAll,
-  ) {
-    super();
-  }
-
-  model() {
-    return { ready: this.ready, model: 'scripted-1', endpoint: 'models.example.com' };
-  }
-
-  async run(request: AgentRunRequest): Promise<AgentRunOutcome> {
-    this.requests.push(request);
-    if (request.agent === 'translator') {
-      const ctx = { runId: 'run-44', agentName: request.agent, context: request.context };
-      const items = JSON.parse(request.input.slice(request.input.indexOf('\n\n') + 2)) as TranslationItem[];
-      const result = await this.translate(items, (input) => submitTranslations.execute(input, ctx));
-      return { ended: 'completed', durationMs: 5, modelCalls: 2, skillCalls: 1, runId: 'run-44', ...result };
-    }
-    const flows = request.agent === 'flow-tracer';
-    const ctx = { runId: flows ? 'run-43' : 'run-42', agentName: request.agent, context: request.context };
-    const result = await (flows ? this.flowScript : this.script)((skill, input) => skill.execute(input, ctx));
-    return { ended: 'completed', durationMs: 5, modelCalls: 3, skillCalls: 4, ...result };
-  }
-}
-
-const componentA = {
-  kind: 'component',
-  id: 'a',
-  label: 'Module A',
-  text: 'Exports a, built from b.',
-  evidence: [{ file: 'a.ts', startLine: 2, endLine: 2, quote: 'export const a = b;' }],
-};
-const componentB = {
-  kind: 'component',
-  id: 'b',
-  label: 'Module B',
-  text: 'Exports b.',
-  evidence: [{ file: 'b.ts', startLine: 1, endLine: 1, quote: 'export const b = 1;' }],
-};
-const aImportsB = {
-  kind: 'relation',
-  id: 'a-b',
-  from: 'a',
-  to: 'b',
-  label: 'imports',
-  text: 'A imports b from B.',
-  evidence: [{ file: 'a.ts', startLine: 1, endLine: 1, quote: "import { b } from './b';" }],
-};
-const fabricated = {
-  kind: 'component',
-  id: 'cache',
-  label: 'Cache',
-  text: 'Caches results in Redis.',
-  evidence: [{ file: 'a.ts', startLine: 1, endLine: 2, quote: 'const cache = new Redis();' }],
-};
-
-test('with a model, the report gets an architecture graph in which every node and edge has checked evidence', async () => {
-  process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(async (call) => {
-    await call(readFile, { path: 'a.ts' });
-    await call(submitClaims, { claims: [componentA, componentB, aImportsB, fabricated] });
-    return {
-      runId: 'run-42',
-      usage: { inputTokens: 900, outputTokens: 100, totalTokens: 1000 },
-      record: { agentName: 'architect', input: 'task', steps: [{ type: 'plan' }], output: 'done' },
-    };
-  });
-  const { store, service } = setup({}, runner);
-
-  const created = await service.create(project);
-  const settled = await waitUntilSettled(store, created.id);
-  assert.equal(settled.status, 'done');
-  assert.equal(settled.stage, 'agents');
-  assert.deepEqual(settled.claims, { static: 1, inferred: 3, verified: 0, rejected: 1 });
-
-  // The model is told what to do, and nothing about the repository: it has to read it.
-  // The translator comes last and is given what the others wrote, not the repository.
-  assert.deepEqual(runner.requests.map((request) => request.agent), ['architect', 'flow-tracer', 'translator']);
-  assert.equal(runner.requests[0]?.agent, 'architect');
-  assert.deepEqual(runner.requests[0]?.context, { analysisId: created.id });
-  assert.ok(!runner.requests[0]?.input.includes(project));
-
-  const report = await store.getReport(created.id);
-  assert.ok(report);
-  const section = report.sections.architecture;
-  assert.equal(section.status, 'ready');
-  assert.deepEqual(section.graphIds, ['architecture']);
-  assert.deepEqual(section.claimIds, ['arch:a', 'arch:b', 'arch:a-b']);
-
-  const data = section.data as ArchitectureData;
-  assert.equal(data.components, 2);
-  assert.equal(data.relations, 1);
-  assert.deepEqual(data.submissions, { submitted: 4, accepted: 3, rejected: 1, corrected: 0 });
-  assert.deepEqual(data.run, {
-    agent: 'architect',
-    ended: 'completed',
-    durationMs: 5,
-    modelCalls: 3,
-    skillCalls: 4,
-    runId: 'run-42',
-    model: 'scripted-1',
-    endpoint: 'models.example.com',
-    usage: { inputTokens: 900, outputTokens: 100, totalTokens: 1000 },
-  });
-  assert.deepEqual(report.stats.usage, { inputTokens: 900, outputTokens: 100, totalTokens: 1000 });
-
-  // What the run did is kept with the analysis, so the claims can be traced back without any other record.
-  assert.deepEqual(await store.getRun(created.id, 'run-42'), {
-    runId: 'run-42',
-    agentName: 'architect',
-    input: 'task',
-    steps: [{ type: 'plan' }],
-    output: 'done',
-  });
-  assert.equal(await store.getRun(created.id, '../meta'), null);
-  assert.equal(await store.getRun(created.id, 'run-43'), null);
-  assert.deepEqual(report.stats.claims, { static: 1, inferred: 3, verified: 0 });
-  assert.equal(report.stats.rejected, 1);
-
-  const graph = report.graphs.find((candidate) => candidate.id === 'architecture');
-  assert.ok(graph);
-  assert.deepEqual(graph.nodes.map((node) => node.label), ['Module A', 'Module B']);
-  assert.deepEqual(graph.edges.map((edge) => [edge.from, edge.to, edge.label]), [['c:a', 'c:b', 'imports']]);
-
-  // Every node and every edge: an inferred claim with a trace, lines that exist, and the code embedded in the report.
-  const claims = new Map(report.claims.map((claim) => [claim.id, claim]));
-  for (const claimId of [...graph.nodes.map((node) => node.claimId), ...graph.edges.map((edge) => edge.claimId)]) {
-    const claim = claims.get(claimId ?? '');
-    assert.ok(claim, `claim ${claimId} is in the report`);
-    assert.equal(claim.source, 'inferred');
-    assert.equal(claim.runId, 'run-42');
-    assert.ok(claim.evidence.length > 0);
-    for (const evidence of claim.evidence) {
-      const snippet = report.snippets.find(
-        (candidate) =>
-          candidate.file === evidence.file &&
-          candidate.startLine <= (evidence.startLine ?? 0) &&
-          candidate.endLine >= (evidence.endLine ?? 0),
-      );
-      assert.ok(snippet, `the report embeds ${evidence.file}:${evidence.startLine}`);
-      const cited = snippet.lines
-        .slice((evidence.startLine ?? 0) - snippet.startLine, (evidence.endLine ?? 0) - snippet.startLine + 1)
-        .join('\n');
-      assert.ok(cited.includes(evidence.quote ?? '\0'), 'the quote is in the embedded lines');
-    }
-  }
-
-  // The fabricated component is counted and listed as rejected, and is nowhere else.
-  assert.deepEqual(report.rejected.map((entry) => [entry.id, entry.section, entry.reasons[0]?.code]), [
-    ['arch:cache', 'architecture', 'QUOTE_MISMATCH'],
-  ]);
-  assert.ok(!claims.has('arch:cache'));
-  assert.ok(!JSON.stringify({ graphs: report.graphs, claims: report.claims, sections: report.sections }).includes('Redis'));
-
-  // The session ends with the analysis: the skills no longer answer for it.
-  await assert.rejects(readFile.execute({ path: 'a.ts' }, { context: { analysisId: created.id } }), /only works during an analysis/);
-});
-
-test('without a model key the parts that need a model say so, and no model is called', async () => {
-  process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(async () => {
-    throw new Error('must not be called');
-  }, false);
-  const { store, service } = setup({}, runner);
-
-  const created = await service.create(project);
-  const settled = await waitUntilSettled(store, created.id);
-  assert.equal(settled.status, 'done');
-  assert.equal(settled.stage, 'static');
-  assert.equal(runner.requests.length, 0);
-
-  const report = await store.getReport(created.id);
-  assert.equal(report?.sections.architecture.status, 'unavailable');
-  assert.match(report?.sections.architecture.reason ?? '', /no model is configured/i);
-  assert.equal(report?.sections.dependencies.status, 'ready');
-  assert.equal(report?.stats.usage, undefined);
-});
-
-test('a model run that fails leaves the reason in its part and the rest of the report intact', async () => {
-  process.env.IP = '127.0.0.1';
-  for (const runner of [
-    new ScriptedRunner(async () => ({ ended: 'error', error: '401 Incorrect API key provided' })),
-    new ScriptedRunner(async () => {
-      throw new Error('unexpected');
-    }),
-  ]) {
-    const { store, service } = setup({}, runner);
-    const created = await service.create(project, 'zh');
-    const settled = await waitUntilSettled(store, created.id);
-    assert.equal(settled.status, 'done');
-
-    const report = await store.getReport(created.id);
-    assert.ok(report);
-    assert.equal(report.sections.architecture.status, 'failed');
-    assert.match(report.sections.architecture.reason ?? '', /模型运行失败/);
-    assert.deepEqual(report.sections.architecture.graphIds, []);
-    assert.equal(report.graphs.length, 1, 'only the dependency graph');
-    assert.equal(report.sections.stack.status, 'ready');
-    assert.equal(report.sections.dependencies.status, 'ready');
-    assert.deepEqual(report.stats.claims, { static: 1, inferred: 0, verified: 0 });
-  }
-});
-
-test('a model that submits nothing valid gets no graph, and the report says how many claims were rejected', async () => {
-  process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(async (call) => {
-    await call(submitClaims, { claims: [fabricated] });
-    return { runId: 'run-42' };
-  });
-  const { store, service } = setup({}, runner);
-  const created = await service.create(project);
-  await waitUntilSettled(store, created.id);
-
-  const report = await store.getReport(created.id);
-  assert.ok(report);
-  assert.equal(report.sections.architecture.status, 'failed');
-  assert.match(report.sections.architecture.reason ?? '', /1 submitted claim was rejected/);
-  assert.equal(report.stats.rejected, 1);
-  assert.equal(report.stats.claims.inferred, 0);
-  assert.ok(!report.graphs.some((graph) => graph.id === 'architecture'));
-});
-
-test('what was accepted before a run was cut short is kept', async () => {
-  process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(async (call) => {
-    await call(submitClaims, { claims: [componentA] });
-    // A run stopped at the time limit has no result, so no run id of its own.
-    return { ended: 'timeout', runId: undefined };
-  });
-  const { store, service } = setup({}, runner);
-  const created = await service.create(project);
-  await waitUntilSettled(store, created.id);
-
-  const report = await store.getReport(created.id);
-  assert.ok(report);
-  const section = report.sections.architecture;
-  assert.equal(section.status, 'ready');
-  const data = section.data as ArchitectureData;
-  assert.equal(data.run.ended, 'timeout');
-  assert.equal(data.run.runId, 'run-42', 'taken from the run the claims were submitted in');
-  assert.equal(data.components, 1);
-});
-
-test('limits from the configuration reach the skills', async () => {
-  process.env.IP = '127.0.0.1';
-  const seen: unknown[] = [];
-  const runner = new ScriptedRunner(async (call) => {
-    seen.push(await call(readFile, { path: 'a.ts' }));
-    seen.push(await call(submitClaims, { claims: [aImportsB, { ...componentA, evidence: [{ file: 'a.ts', startLine: 1, endLine: 2, quote: 'export const a = b;' }] }] }));
-    return {};
-  });
-  const { store, service } = setup({ agents: { reading: { maxLines: 1 }, evidence: { maxLines: 1 } } }, runner);
-  const created = await service.create(project);
-  await waitUntilSettled(store, created.id);
-
-  assert.equal((seen[0] as { endLine: number }).endLine, 1);
-  assert.match(JSON.stringify(seen[1]), /cites 2 lines; the limit is 1/);
-});
-
-// ---- flows ----
-
-const quoteA = [{ file: 'a.ts', startLine: 2, endLine: 2, quote: 'export const a = b;' }];
-const quoteImport = [{ file: 'a.ts', startLine: 1, endLine: 1, quote: "import { b } from './b';" }];
-const quoteB = [{ file: 'b.ts', startLine: 1, endLine: 1, quote: 'export const b = 1;' }];
-const flowA = { kind: 'flow', id: 'load', label: 'Load a', text: 'Starts where a is exported.', evidence: quoteA };
-const step = (id: string, order: number, evidence: unknown) => ({
-  kind: 'step',
-  id,
-  flow: 'load',
-  order,
-  label: `Step ${id}`,
-  text: `What happens in ${id}.`,
-  evidence,
-});
-const invented = [{ file: 'b.ts', startLine: 1, endLine: 1, quote: 'await database.save(b);' }];
-
-async function reportWithFlows(flowScript: Script) {
-  process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(async () => ({ runId: 'run-42' }), true, flowScript);
-  const { store, service } = setup({}, runner);
-  const created = await service.create(project);
-  const settled = await waitUntilSettled(store, created.id);
-  assert.equal(settled.status, 'done');
-  const report = await store.getReport(created.id);
-  assert.ok(report);
-  return { report, runner, settled };
-}
-
-test('a traced flow starts at its entry, and every step and arrow has checked evidence', async () => {
-  const { report, runner, settled } = await reportWithFlows(async (call) => {
-    // Steps before their flow in the same call, and out of order: both are sorted out.
-    await call(submitFlow, {
-      claims: [step('use', 2, quoteImport), step('entry', 1, quoteA), flowA, step('define', 3, quoteB), step('store', 4, invented)],
-    });
-    return { runId: 'run-43', usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } };
-  });
-
-  assert.equal(runner.requests[1]?.agent, 'flow-tracer');
-  assert.match(runner.requests[1]?.input ?? '', /Trace the core flows/);
-
-  const section = report.sections.flows;
-  assert.equal(section.status, 'ready');
-  const data = section.data as FlowsData;
-  assert.deepEqual(data.flows, [{ id: 'load', graphId: 'flow:load', title: 'Load a', claimId: 'flow:load', steps: 3, gaps: 0 }]);
-  assert.equal(data.incomplete, 0);
-  assert.deepEqual(data.submissions, { submitted: 5, accepted: 4, rejected: 1, corrected: 0 });
-  assert.equal(data.run.agent, 'flow-tracer');
-  assert.equal(data.run.runId, 'run-43');
-
-  const graph = report.graphs.find((candidate) => candidate.id === 'flow:load');
-  assert.ok(graph);
-  assert.equal(graph.kind, 'flow');
-  assert.deepEqual(graph.nodes.map((node) => node.label), ['1. Step entry', '2. Step use', '3. Step define']);
-  // An arrow rests on the claim of the step it points to.
-  assert.deepEqual(
-    graph.edges.map((edge) => [edge.from, edge.to, edge.claimId]),
-    [
-      ['s:load:entry', 's:load:use', 'flow:use'],
-      ['s:load:use', 's:load:define', 'flow:define'],
-    ],
-  );
-
-  const claims = new Map(report.claims.map((claim) => [claim.id, claim]));
-  for (const claimId of ['flow:load', ...graph.nodes.map((node) => node.claimId), ...graph.edges.map((edge) => edge.claimId)]) {
-    const claim = claims.get(claimId ?? '');
-    assert.ok(claim, `claim ${claimId} is in the report`);
-    assert.equal(claim.source, 'inferred');
-    assert.equal(claim.runId, 'run-43');
-    for (const evidence of claim.evidence) {
-      assert.ok(
-        report.snippets.some(
-          (snippet) =>
-            snippet.file === evidence.file &&
-            snippet.startLine <= (evidence.startLine ?? 0) &&
-            snippet.endLine >= (evidence.endLine ?? 0),
-        ),
-        `the code of ${claimId} is embedded`,
-      );
-    }
-  }
-
-  // The invented step is nowhere in the report as a fact, and is counted.
-  assert.ok(!claims.has('flow:store'));
-  assert.deepEqual(
-    report.rejected.map((item) => [item.id, item.section, item.reasons[0]?.code]),
-    [['flow:store', 'flows', 'QUOTE_MISMATCH']],
-  );
-  assert.equal(report.stats.rejected, 1);
-  assert.equal(settled.claims?.rejected, 1);
-  assert.deepEqual(report.stats.usage, { inputTokens: 10, outputTokens: 5, totalTokens: 15 });
-});
-
-test('no arrow is drawn across a step that was rejected', async () => {
-  const { report } = await reportWithFlows(async (call) => {
-    await call(submitFlow, { claims: [flowA, step('entry', 1, quoteA), step('made-up', 2, invented), step('define', 3, quoteB)] });
-    return { runId: 'run-43' };
-  });
-
-  const data = report.sections.flows.data as FlowsData;
-  assert.equal(data.flows[0]?.steps, 2);
-  assert.equal(data.flows[0]?.gaps, 1);
-  const graph = report.graphs.find((candidate) => candidate.id === 'flow:load');
-  assert.deepEqual(graph?.nodes.map((node) => node.label), ['1. Step entry', '3. Step define']);
-  assert.deepEqual(graph?.edges, []);
-});
-
-test('a flow whose first step was rejected is not shown, and the part says why', async () => {
-  const { report } = await reportWithFlows(async (call) => {
-    await call(submitFlow, { claims: [flowA, step('entry', 1, invented), step('use', 2, quoteImport), step('define', 3, quoteB)] });
-    return { runId: 'run-43' };
-  });
-
-  const section = report.sections.flows;
-  assert.equal(section.status, 'failed');
-  assert.match(section.reason ?? '', /1 flow was submitted, but its first step/);
-  assert.match(section.reason ?? '', /1 submitted claim was rejected/);
-  assert.deepEqual(section.graphIds, []);
-  assert.deepEqual(section.claimIds, []);
-  assert.ok(!report.graphs.some((graph) => graph.kind === 'flow'));
-  assert.ok(!report.claims.some((claim) => claim.id.startsWith('flow:')), 'none of its claims is in the report');
-  assert.equal((section.data as FlowsData).incomplete, 1);
-});
-
-test('a repository with nothing to trace gets a stated reason, not a flow', async () => {
-  const { report } = await reportWithFlows(async (call) => {
-    await call(readFile, { path: 'a.ts' });
-    return { runId: 'run-43' };
-  });
-
-  const section = report.sections.flows;
-  assert.equal(section.status, 'unavailable');
-  assert.match(section.reason ?? '', /found no entry point/);
-  assert.match(section.reason ?? '', /judgement, not a checked fact/);
-  assert.deepEqual(section.graphIds, []);
-  assert.ok(!report.graphs.some((graph) => graph.kind === 'flow'));
-  assert.equal(report.stats.claims.inferred, 0);
-  // The run that looked can still be replayed.
-  assert.equal((section.data as FlowsData).run.runId, 'run-43');
-});
-
-test('a flow tracer that fails leaves the architecture standing', async () => {
-  process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(
-    async (call) => {
-      await call(submitClaims, { claims: [componentA, componentB, aImportsB] });
-      return { runId: 'run-42' };
-    },
-    true,
-    async () => ({ ended: 'error', error: '429 quota exceeded' }),
-  );
-  const { store, service } = setup({}, runner);
-  const created = await service.create(project);
-  await waitUntilSettled(store, created.id);
-  const report = await store.getReport(created.id);
-  assert.ok(report);
-
-  assert.equal(report.sections.architecture.status, 'ready');
-  assert.equal(report.sections.flows.status, 'failed');
-  assert.match(report.sections.flows.reason ?? '', /The model run failed: 429 quota exceeded/);
-  assert.equal(report.stats.claims.inferred, 3);
-});
-
-test('each agent can only submit its own kinds of claim', async () => {
-  const answers: unknown[] = [];
-  const { report } = await reportWithFlows(async (call) => {
-    answers.push(await call(submitFlow, { claims: [componentA] }));
-    return { runId: 'run-43' };
-  });
-
-  assert.match(JSON.stringify(answers[0]), /kind must be \\"flow\\" or \\"step\\"/);
-  assert.equal(report.sections.flows.status, 'failed');
-  assert.ok(!report.claims.some((claim) => claim.source === 'inferred'));
-});
-
-// ---- the setup guide ----
-
-async function nodeProject(): Promise<string> {
-  counter += 1;
-  const dir = path.join(tmp, `node-project${counter}`);
-  await fs.mkdir(dir);
-  await fs.writeFile(path.join(dir, 'package.json'), '{\n  "name": "sample",\n  "scripts": {\n    "build": "tsc"\n  }\n}\n');
-  await fs.writeFile(path.join(dir, 'package-lock.json'), '{ "lockfileVersion": 3 }\n');
-  await fs.writeFile(path.join(dir, 'index.js'), 'module.exports = 1;\n');
-  await fs.writeFile(path.join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1]));
-  await fs.writeFile(path.join(dir, '.env'), 'API_KEY=real-secret\n');
-  await fs.writeFile(path.join(dir, '.npmrc'), '//registry.npmjs.org/:_authToken=real-token\n');
-  await fs.writeFile(path.join(dir, '.env.example'), 'API_KEY=\n');
-  return dir;
-}
-
-test('the setup guide lists what the repository declares, each step with where it was read', async () => {
-  process.env.IP = '127.0.0.1';
-  const dir = await nodeProject();
-  const { store, service } = setup();
-  const created = await service.create(dir, 'zh');
-  await waitUntilSettled(store, created.id);
-  const report = await store.getReport(created.id);
-  assert.ok(report);
-
-  const section = report.sections.setup;
-  assert.equal(section.status, 'ready');
-  const data = section.data as SetupData;
-  assert.equal(data.packageManager, 'npm');
-  assert.deepEqual(
-    data.steps.map((step) => [step.id, step.command, step.claimId]),
-    [
-      ['env', 'cp .env.example .env', 'setup:env'],
-      ['install', 'npm ci', 'setup:install'],
-      ['build', 'npm run build', 'setup:build'],
-    ],
-  );
-  assert.match(data.steps[0]?.note ?? '', /只有你才有的值/);
-
-  const claims = new Map(report.claims.map((claim) => [claim.id, claim]));
-  assert.deepEqual(claims.get('setup:install')?.evidence, [{ file: 'package-lock.json' }]);
-  assert.deepEqual(claims.get('setup:build')?.evidence, [{ file: 'package.json', startLine: 4, endLine: 4 }]);
-  assert.ok(section.claimIds?.every((id) => claims.get(id)?.source === 'static'));
-  assert.deepEqual(section.claimIds, ['setup:env', 'setup:install', 'setup:build']);
-  assert.equal(report.stats.claims.verified, 0);
-
-  // Nothing is said about running, and no secret reaches the report.
-  const text = JSON.stringify(report.sections.setup) + JSON.stringify(report.claims);
-  assert.ok(!/docker|not-run|未执行|未验证|real-secret|real-token/i.test(text));
-});
-
-test('a repository without a package.json at the top has no setup guide, and the report says why', async () => {
-  process.env.IP = '127.0.0.1';
-  counter += 1;
-  const dir = path.join(tmp, `docs-only${counter}`);
-  await fs.mkdir(dir);
-  await fs.writeFile(path.join(dir, 'README.md'), '# docs\n');
-  const { store, service } = setup();
-  const created = await service.create(dir);
-  await waitUntilSettled(store, created.id);
-  const report = await store.getReport(created.id);
-  assert.equal(report?.sections.setup.status, 'unavailable');
-  assert.match(report?.sections.setup.reason ?? '', /package\.json/);
-});
-
-// ---- progress, parts that fail, stopping ----
-
-/** Everything a page watching the analysis from its start would receive. */
 function watch(hub: ProgressHub, id: string): ProgressEvent[] {
   const events: ProgressEvent[] = [];
   assert.ok(hub.subscribe(id, (event) => events.push(event)), 'the analysis is tracked as soon as it is created');
@@ -756,42 +177,6 @@ function watch(hub: ProgressHub, id: string): ProgressEvent[] {
 
 const stageLine = (events: ProgressEvent[]): string[] =>
   events.flatMap((event) => (event.event === 'step' ? [`${event.data.key}:${event.data.state}`] : event.event === 'done' ? [`done:${event.data.status}`] : []));
-
-test('every stage is announced as it starts and ends, and the record keeps where each one got', async () => {
-  process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(async (call) => {
-    await call(submitClaims, { claims: [componentA, componentB, aImportsB] });
-    return { runId: 'run-42' };
-  });
-  const { store, hub, service } = setup({}, runner);
-
-  const created = await service.create(project);
-  // A page that joins late is told where every stage stands.
-  assert.deepEqual(hub.snapshot(created.id)?.stages.map((stage) => stage.key), ['fetch', 'static', 'architecture', 'flows', 'translate', 'assemble']);
-  const events = watch(hub, created.id);
-  const settled = await waitUntilSettled(store, created.id);
-
-  assert.deepEqual(stageLine(events).filter((line) => !line.startsWith('fetch:running')), [
-    'fetch:done',
-    'static:running',
-    'static:done',
-    'architecture:running',
-    'architecture:done',
-    'flows:running',
-    'flows:done',
-    'translate:running',
-    'translate:done',
-    'assemble:running',
-    'assemble:done',
-    'done:done',
-  ]);
-  assert.deepEqual(settled.progress?.map((stage) => stage.state), ['done', 'done', 'done', 'done', 'done', 'done']);
-  assert.ok(settled.progress?.every((stage) => stage.startedAt !== undefined && stage.endedAt !== undefined));
-  // The flow tracer found nothing to trace: the stage ended, and says so.
-  assert.match(settled.progress?.[3]?.detail ?? '', /entry point/i);
-  // Nothing is tracked once the analysis is over.
-  assert.equal(hub.snapshot(created.id), undefined);
-});
 
 test('on Windows, a metadata write waits for a read of the same file', {
   skip: process.platform !== 'win32',
@@ -879,399 +264,449 @@ test('a failed metadata replacement preserves the previous file and cleans up th
   assert.ok(files.every((name) => !name.endsWith('.tmp')));
 });
 
-test('the parts that need no model can be read while a model is still at work', async () => {
-  process.env.IP = '127.0.0.1';
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let reportDuringRun: Awaited<ReturnType<AnalysisStore['getReport']>> = null;
-  const holder: { store?: AnalysisStore; id?: string } = {};
-  const runner = new ScriptedRunner(async (call) => {
-    reportDuringRun = await holder.store!.getReport(holder.id!);
-    await gate;
-    await call(submitClaims, { claims: [componentA] });
-    return { runId: 'run-42' };
-  });
-  const { store, service } = setup({}, runner);
-  holder.store = store;
-  const created = await service.create(project);
-  holder.id = created.id;
-  release();
-  await waitUntilSettled(store, created.id);
 
-  const early = reportDuringRun as Awaited<ReturnType<AnalysisStore['getReport']>>;
-  assert.ok(early, 'a report exists before the model is done');
-  assert.equal(early.sections.dependencies.status, 'ready');
-  assert.equal(early.sections.stack.status, 'ready');
-  assert.equal(early.sections.architecture.status, 'pending');
-  assert.equal(early.stats.claims.static, 1);
-});
-
-test('what a model run is doing is passed on as counts and names', async () => {
+test('evolution cites the snapshot commit and never borrows an enclosing repository', async () => {
   process.env.IP = '127.0.0.1';
-  class Reporting extends ScriptedRunner {
-    override async run(request: AgentRunRequest): Promise<AgentRunOutcome> {
-      request.onProgress?.({ modelCalls: 1, skillCalls: 0, action: 'read-file a.ts' });
-      return super.run(request);
-    }
+  const repo = await fs.mkdtemp(path.join(tmp, 'history-'));
+  const sub = path.join(repo, 'sub');
+  await fs.mkdir(sub);
+  for (const dir of [repo, sub]) {
+    await fs.writeFile(path.join(dir, 'main.ts'), 'export const value = 42;\n');
   }
-  const { store, hub, service } = setup({}, new Reporting(async () => ({})));
-  const created = await service.create(project);
-  const events = watch(hub, created.id);
-  await waitUntilSettled(store, created.id);
-
-  const deltas = events.flatMap((event) => (event.event === 'delta' ? [event.data] : []));
-  assert.deepEqual(deltas, [
-    { stage: 'architecture', modelCalls: 1, skillCalls: 0, action: 'read-file a.ts' },
-    { stage: 'flows', modelCalls: 1, skillCalls: 0, action: 'read-file a.ts' },
-  ]);
+  await fs.writeFile(path.join(repo, '.env'), 'IGNORED=1\n');
+  const git = (...args: string[]) => gitText(args, { cwd: repo });
+  await git('init', '-q');
+  await git('add', '-f', '.');
+  await git('-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false',
+    'commit', '-qm', 'introduce | value');
+  const { store, service } = setup();
+  const root = await service.create(repo);
+  const settled = await waitUntilSettled(store, root.id);
+  const report = await store.getReport(root.id);
+  const change = report?.knowledge.find((item) => item.category === 'evolution');
+  assert.equal(change?.title, 'introduce | value');
+  assert.equal(change?.evidence[0].commit, settled.commit);
+  assert.equal(change?.evidence[0].file, 'main.ts');
+  const nested = await service.create(sub);
+  await waitUntilSettled(store, nested.id);
+  assert.deepEqual((await store.getReport(nested.id))?.sections.evolution.knowledgeIds, []);
 });
 
-test('one model run blowing up fails its own part only: the other parts are written and the analysis is done', async () => {
+type Script = (request: AgentRunRequest) => Promise<Partial<AgentRunOutcome> | void>;
+
+class ScriptedRunner extends AgentRunner {
+  readonly requests: AgentRunRequest[] = [];
+
+  constructor(private readonly script: Script = async () => {}, public ready = true) {
+    super();
+  }
+
+  model() {
+    return { ready: this.ready, model: 'scripted-1', endpoint: 'models.example.com' };
+  }
+
+  async run(request: AgentRunRequest): Promise<AgentRunOutcome> {
+    this.requests.push(request);
+    const result = await this.script(request);
+    return { ended: 'completed', durationMs: 5, modelCalls: 1, skillCalls: 1, ...result };
+  }
+}
+
+function skillContext(request: AgentRunRequest) {
+  return { runId: 'run-' + request.agent, agentName: request.agent, context: request.context };
+}
+
+function item(category: string, id = category) {
+  return {
+    id, category, title: 'Module A', description: 'Exports `a` from module A.',
+    evidence: [{ file: 'a.ts', startLine: 2, endLine: 2, snippet: 'export const a = b;' }],
+  };
+}
+
+function submit(request: AgentRunRequest, items: unknown[], relations: unknown[] = []) {
+  return submitKnowledge.execute({ items, relations }, skillContext(request));
+}
+
+async function analyze(runner: ScriptedRunner, settings = {}, dir = project) {
   process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(
-    async () => {
-      throw new Error('the model service fell over');
-    },
-    true,
-    async (call) => {
-      await call(submitFlow, { claims: [flowA, step('entry', 1, quoteA), step('use', 2, quoteImport)] });
-      return { runId: 'run-43' };
-    },
-  );
-  const { store, hub, service } = setup({}, runner);
-  const created = await service.create(project);
+  const { store, service, hub, dataDir } = setup(settings, runner);
+  const created = await service.create(dir);
   const events = watch(hub, created.id);
   const settled = await waitUntilSettled(store, created.id);
-
-  assert.equal(settled.status, 'done');
-  assert.deepEqual(settled.progress?.map((stage) => `${stage.key}:${stage.state}`), [
-    'fetch:done',
-    'static:done',
-    'architecture:failed',
-    'flows:done',
-    'translate:done',
-    'assemble:done',
-  ]);
-  assert.ok(stageLine(events).includes('architecture:failed'));
-
-  const report = await store.getReport(created.id);
-  assert.equal(report?.sections.architecture.status, 'failed');
-  assert.ok((report?.sections.architecture.reason ?? '').length > 0);
-  // The reason shown is the one recorded for the stage.
-  assert.equal(settled.progress?.[2]?.detail, report?.sections.architecture.reason);
-  assert.equal(report?.sections.flows.status, 'ready');
-  assert.equal(report?.sections.dependencies.status, 'ready');
-  assert.equal(report?.sections.stack.status, 'ready');
-  // Nothing from the failed part leaked into the report.
-  assert.ok(report?.claims.every((claim) => !claim.id.startsWith('arch:')));
-});
-
-test('an analysis can be stopped: the model run is aborted, what was ready is kept, the rest says it was stopped', async () => {
-  process.env.IP = '127.0.0.1';
-  let started: () => void = () => undefined;
-  const running = new Promise<void>((resolve) => {
-    started = resolve;
-  });
-  const aborted: string[] = [];
-  class Slow extends ScriptedRunner {
-    override async run(request: AgentRunRequest): Promise<AgentRunOutcome> {
-      this.requests.push(request);
-      started();
-      // Like a real run: ends when its signal is aborted, with whatever it had.
-      await new Promise<void>((resolve) => request.signal?.addEventListener('abort', () => resolve(), { once: true }));
-      aborted.push(request.agent);
-      return { ended: 'error', error: 'aborted', durationMs: 5, modelCalls: 1, skillCalls: 0 };
-    }
-  }
-  const runner = new Slow(async () => ({}));
-  const { store, hub, service } = setup({}, runner);
-  const created = await service.create(project);
-  const events = watch(hub, created.id);
-  await running;
-
-  assert.equal(service.cancel(created.id), true);
-  const settled = await waitUntilSettled(store, created.id);
-
-  assert.equal(settled.status, 'cancelled');
-  assert.equal(settled.error, undefined);
-  assert.deepEqual(aborted, ['architect']);
-  assert.deepEqual(runner.requests.map((request) => request.agent), ['architect'], 'the next model run is never started');
-  assert.deepEqual(settled.progress?.map((stage) => `${stage.key}:${stage.state}`), [
-    'fetch:done',
-    'static:done',
-    'architecture:stopped',
-    'flows:stopped',
-    'translate:stopped',
-    'assemble:stopped',
-  ]);
-  assert.equal(stageLine(events).at(-1), 'done:cancelled');
-
   const report = await store.getReport(created.id);
   assert.ok(report);
-  assert.equal(report.sections.dependencies.status, 'ready');
-  assert.equal(report.sections.architecture.status, 'unavailable');
-  assert.match(report.sections.architecture.reason ?? '', /stopped/);
-  assert.equal(report.sections.flows.status, 'unavailable');
-  assert.ok(Object.values(report.sections).every((section) => section.status !== 'pending'));
+  assert.equal(settled.status, 'done');
+  return { store, service, hub, events, settled, report, dataDir };
+}
 
-  // Stopping what is not running does nothing.
+test('the 11 sections settle, with static references and reasons for empty sections', async () => {
+  const { report, settled } = await analyze(new ScriptedRunner());
+  assert.equal(Object.keys(report.sections).length, 11);
+  assert.deepEqual(Object.keys(report.sections), CONTEXT_SECTION_KEYS);
+  assert.ok(report.technicalRef?.stackClaimIds?.length);
+  assert.equal(settled.knowledgeCount, report.knowledge.length);
+  assert.ok(Object.values(report.sections).every((section) => section.status === 'unavailable' && section.reason));
+});
+
+test('no configured model skips both inference stages and explains empty model sections', async () => {
+  const runner = new ScriptedRunner(undefined, false);
+  const { report, settled } = await analyze(runner);
+  assert.equal(runner.requests.length, 0);
+  for (const key of ['domains', 'knowledge']) {
+    const stage = settled.progress?.find((stage) => stage.key === key);
+    assert.equal(stage?.state, 'skipped');
+    assert.match(stage?.detail ?? '', /no model/i);
+  }
+  assert.equal(report.sections.overview.status, 'unavailable');
+  assert.match(report.sections.overview.reason ?? '', /no model/i);
+  assert.doesNotMatch(report.sections.evolution.reason ?? '', /no model/i);
+});
+
+test('domains run first and inform the remaining six tasks, at most three at a time', async () => {
+  let active = 0;
+  let peak = 0;
+  const runner = new ScriptedRunner(async (request) => {
+    if (request.input.startsWith('Write the domain part')) {
+      await submit(request, [{ ...item('domain'), domain: 'Accounts' }]);
+    } else if (request.agent !== 'translator') {
+      peak = Math.max(peak, ++active);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      active--;
+    }
+  });
+  const { report } = await analyze(runner);
+  const tasks = runner.requests.filter((request) => request.agent !== 'translator');
+  assert.equal(tasks.length, 7);
+  assert.equal(tasks[0].agent, 'domain-analyzer');
+  assert.ok(tasks.slice(1).every((request) => request.input.includes('dom-domain "Accounts"')));
+  assert.equal(peak, 3);
+  assert.deepEqual(report.sections.domainMap.knowledgeIds, ['dom-domain']);
+});
+
+test('checked items reach their sections with evidence and replayable trace ids', async () => {
+  const { report, store } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent !== 'project-analyzer') return;
+    await submit(request, [item('overview'), item('onboarding')]);
+    return {
+      runId: skillContext(request).runId,
+      record: { agentName: request.agent, steps: [{ type: 'plan' }], input: request.input },
+    };
+  }));
+  assert.deepEqual(report.sections.overview.knowledgeIds, ['proj-overview']);
+  assert.deepEqual(report.sections.onboarding.knowledgeIds, ['proj-onboarding']);
+  assert.equal(report.stats.knowledge.inferred, 2);
+  const knowledge = report.knowledge[0];
+  assert.equal(knowledge.status, 'inferred');
+  assert.equal(knowledge.evidence[0].snippet, 'export const a = b;');
+  assert.equal(knowledge.runId, 'run-project-analyzer');
+  assert.equal((await store.getRun(report.id, knowledge.runId))?.steps.length, 1);
+});
+
+test('invalid evidence and inferred facts marked verified are rejected and counted once', async () => {
+  const { report, settled } = await analyze(new ScriptedRunner(async (request) => {
+    if (!request.input.startsWith('Write the rules part')) return;
+    await submit(request, [
+      { ...item('business_rule', 'bad'), evidence: [{ ...item('business_rule').evidence[0], snippet: 'fabricated text' }] },
+      { ...item('business_rule', 'wrong'), status: 'verified' },
+    ]);
+  }));
+  assert.equal(report.sections.rules.status, 'unavailable');
+  assert.equal(report.knowledge.length, 0);
+  assert.equal(report.stats.rejected, 2);
+  assert.equal(settled.claims?.rejected, 2);
+  assert.match(JSON.stringify(report.rejected), /snippet does not match/);
+});
+
+test('relations link real endpoints across tasks, dropping dangling and self references', async () => {
+  const { report } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.input.startsWith('Write the domain part')) await submit(request, [item('domain')]);
+    if (request.input.startsWith('Write the rules part')) {
+      const edge = { type: 'belongs_to', fromId: 'limit', toId: 'dom-domain' };
+      await submit(request, [item('business_rule', 'limit')], [
+        { ...edge, id: 'good' }, { ...edge, id: 'missing', toId: 'none' }, { ...edge, id: 'self', toId: 'limit' },
+      ]);
+    }
+  }));
+  assert.deepEqual(report.relations.map((r) => [r.fromId, r.toId]), [['rule-limit', 'dom-domain']]);
+  assert.deepEqual(report.sections.rules.relationIds, ['rule-good']);
+  assert.deepEqual(report.sections.domainMap.relationIds, ['rule-good']);
+});
+
+test('a timeout keeps accepted items and explains only the unfinished section', async () => {
+  const { report } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent !== 'project-analyzer') return;
+    await submit(request, [item('overview')]);
+    return { ended: 'timeout', durationMs: 120_000 };
+  }));
+  assert.equal(report.sections.overview.status, 'ready');
+  assert.equal(report.sections.onboarding.status, 'failed');
+  assert.match(report.sections.onboarding.reason ?? '', /2 minutes/);
+});
+
+test('a thrown model error affects only its task, with credentials redacted', async () => {
+  const { report, settled } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent === 'project-analyzer') throw new Error('unavailable sk-secretToken');
+    if (request.agent === 'decision-analyzer') await submit(request, [item('decision')]);
+  }));
+  assert.equal(report.sections.overview.status, 'failed');
+  assert.match(report.sections.overview.reason ?? '', /unavailable/);
+  assert.doesNotMatch(JSON.stringify(report), /secretToken/);
+  assert.equal(report.sections.decisions.status, 'ready');
+  assert.equal(settled.progress?.find((stage) => stage.key === 'knowledge')?.state, 'failed');
+});
+
+test('configured reading and timeout limits reach the skill and runner', async () => {
+  let read: unknown;
+  const runner = new ScriptedRunner(async (request) => {
+    if (request.agent === 'project-analyzer') read = await readFile.execute({ path: 'a.ts' }, skillContext(request));
+  });
+  await analyze(runner, { agents: { timeoutMs: 500, reading: { maxLines: 1 } } });
+  assert.equal((read as { endLine: number }).endLine, 1);
+  assert.ok(runner.requests.every((request) => request.timeoutMs === 500));
+});
+
+test('each stage emits progress and completes, activity contains counts and names only', async () => {
+  const activity = { modelCalls: 1, skillCalls: 2, action: 'read-file a.ts' };
+  const { events, settled, hub } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent === 'project-analyzer') request.onProgress?.(activity);
+  }));
+  const keys = ['fetch', 'scan', 'collect', 'domains', 'knowledge', 'evidence', 'graph', 'report', 'assemble'];
+  assert.deepEqual(settled.progress?.map((stage) => stage.key), keys);
+  assert.ok(settled.progress?.every((stage) => stage.state === 'done' && stage.startedAt && stage.endedAt));
+  assert.deepEqual(stageLine(events).filter((line) => line !== 'fetch:running'), [
+    'fetch:done', ...keys.slice(1).flatMap((key) => [key + ':running', key + ':done']), 'done:done',
+  ]);
+  assert.deepEqual(events.filter((event) => event.event === 'delta'), [
+    { event: 'delta', data: { stage: 'knowledge', ...activity } },
+  ]);
+  assert.equal(hub.snapshot(settled.id), undefined);
+});
+
+test('a later analysis keeps missing categories and marks vanished evidence stale', async () => {
+  const dir = await fs.mkdtemp(path.join(tmp, 'prior-'));
+  await fs.copyFile(path.join(project, 'a.ts'), path.join(dir, 'a.ts'));
+  const runner = new ScriptedRunner(async (request) => {
+    if (request.agent === 'project-analyzer') await submit(request, [item('overview')]);
+  });
+  const { service, store, settled } = await analyze(runner, {}, dir);
+  runner.ready = false;
+  await fs.rename(path.join(dir, 'a.ts'), path.join(dir, 'renamed.ts'));
+  const next = await service.create(dir);
+  assert.equal(next.priorAnalysisId, settled.id);
+  await waitUntilSettled(store, next.id);
+  const report = await store.getReport(next.id);
+  assert.equal(report?.sections.overview.status, 'ready');
+  assert.equal(report?.knowledge[0].status, 'stale');
+  assert.equal(report?.stats.byStatus.stale, 1);
+  assert.equal((await store.getReport(settled.id))?.knowledge[0].status, 'inferred');
+});
+
+async function cancelDuring(agent: string) {
+  process.env.IP = '127.0.0.1';
+  const dir = await fs.mkdtemp(path.join(tmp, 'cancel-'));
+  await fs.writeFile(path.join(dir, 'README.md'), '# Test project\n');
+  const runner = new ScriptedRunner(async (request) => {
+    if (request.agent === agent) service.cancel(String(request.context.analysisId));
+  });
+  const { service, store, hub } = setup({}, runner);
+  const created = await service.create(dir);
+  const events = watch(hub, created.id);
+  const settled = await waitUntilSettled(store, created.id);
+  const report = await store.getReport(created.id);
+  assert.ok(report);
   assert.equal(service.cancel(created.id), false);
-  assert.equal(service.cancel('20260101-000000-abcdef'), false);
+  return { runner, events, settled, report };
+}
+
+test('cancel closes the session, stops pending stages and retains completed static evidence', async () => {
+  const { runner, events, settled, report } = await cancelDuring('domain-analyzer');
+  assert.equal(settled.status, 'cancelled');
+  assert.equal(runner.requests.length, 1);
+  assert.equal(runner.requests[0].signal?.aborted, true);
+  assert.throws(() => sessionOf({ context: runContextFor(settled.id) }), /only works during/);
+  assert.ok(settled.progress?.slice(3).every((stage) => stage.state === 'stopped'));
+  assert.equal(stageLine(events).at(-1), 'done:cancelled');
+  assert.equal(report.sections.conventions.status, 'ready');
+  assert.equal(report.sections.conventions.knowledgeIds.length, 1);
+  assert.ok(Object.values(report.sections).every((section) => section.status !== 'pending'));
+  assert.match(report.sections.rules.reason ?? '', /stopped|cancelled/i);
 });
 
-test('without a model the two stages that need one are skipped, with the reason', async () => {
-  process.env.IP = '127.0.0.1';
-  const { store, service } = setup();
-  const created = await service.create(project);
-  const settled = await waitUntilSettled(store, created.id);
-  assert.deepEqual(settled.progress?.map((stage) => `${stage.key}:${stage.state}`), [
-    'fetch:done',
-    'static:done',
-    'architecture:skipped',
-    'flows:skipped',
-    'translate:skipped',
-    'assemble:done',
-  ]);
-  assert.match(settled.progress?.[2]?.detail ?? '', /no model is configured/i);
-  const report = await store.getReport(created.id);
-  assert.deepEqual(
-    (['stack', 'structure', 'dependencies'] as const).map((key) => report?.sections[key].status),
-    ['ready', 'ready', 'ready'],
-  );
+test('cancellation in the final translation batch cannot finish as done', async () => {
+  const { settled, report } = await cancelDuring('translator');
+  assert.equal(settled.status, 'cancelled');
+  assert.equal(settled.progress?.at(-1)?.state, 'stopped');
+  assert.equal(report.sections.conventions.status, 'ready');
 });
 
-// ---- the second language of a report ----
-
-const CJK = /[\u4e00-\u9fff]/;
-
-test('a report can be read in both languages: code writes its own texts twice, a model translates what a model wrote', async () => {
+test('a partial report exposes conventions while the model is running', async () => {
   process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(
-    async (call) => {
-      await call(submitClaims, { claims: [componentA, componentB, aImportsB] });
-      return { runId: 'run-42' };
-    },
-    true,
-    async (call) => {
-      await call(submitFlow, { claims: [flowA, step('entry', 1, quoteA), step('use', 2, quoteImport)] });
-      return { runId: 'run-43' };
-    },
-    async (items, submit) => {
-      await submit({ items: items.map(inChinese) });
-      return { usage: { inputTokens: 40, outputTokens: 20, totalTokens: 60 }, record: { agentName: 'translator', input: 'task', steps: [], output: 'ok' } };
-    },
-  );
-  const { store, service } = setup({}, runner);
-  // Only the address is given: the report is written in English and carries Chinese.
-  const created = await service.create(project);
-  await waitUntilSettled(store, created.id);
-  const report = await store.getReport(created.id);
-  assert.ok(report);
-  assert.equal(report.language, 'en');
-  const zh = report.translations?.zh;
-  assert.ok(zh);
-
-  // Every claim that is shown has a text in the other language.
-  for (const claim of report.claims) {
-    assert.ok(zh.claims[claim.id], `no Chinese text for ${claim.id}`);
-    assert.match(zh.claims[claim.id] as string, CJK, claim.id);
-  }
-  assert.equal(zh.untranslated, 0);
-  // What code wrote is written again by code, not translated by a model.
-  const staticClaim = report.claims.find((claim) => claim.source === 'static');
-  assert.ok(staticClaim);
-  assert.ok(!(zh.claims[staticClaim.id] as string).startsWith('译文：'));
-  // What a model wrote: its text, and the words drawn in the diagrams.
-  assert.equal(zh.claims['arch:a'], '译文：Exports a, built from b.');
-  assert.equal(zh.labels['arch:a'], '译·Module A');
-  assert.equal(zh.labels['arch:a-b'], '译·imports');
-  const flow = report.sections.flows.data?.flows[0];
-  assert.ok(flow);
-  assert.equal(zh.labels[flow.claimId], '译·Load a');
-  // The number of a step belongs to the diagram, not to the text that is translated.
-  const firstStep = report.graphs.find((graph) => graph.id === flow.graphId)?.nodes[0];
-  assert.equal(firstStep?.label, '1. Step entry');
-  assert.equal(zh.labels[firstStep?.claimId ?? ''], '译·Step entry');
-
-  // The run is recorded like the others: it can be replayed and its cost is counted.
-  assert.equal(zh.run?.agent, 'translator');
-  assert.equal(zh.run?.runId, 'run-44');
-  assert.ok(await store.getRun(created.id, 'run-44'));
-  assert.deepEqual(report.stats.usage, { inputTokens: 40, outputTokens: 20, totalTokens: 60 });
-  // The model was given the texts and nothing of the repository.
-  const request = runner.requests.find((entry) => entry.agent === 'translator');
-  assert.ok(request?.input.includes('Exports a, built from b.'));
-  assert.ok(!request?.input.includes(project));
-  // The original is untouched.
-  assert.equal(report.claims.find((claim) => claim.id === 'arch:a')?.text, 'Exports a, built from b.');
-});
-
-test('a reason for a missing part is recorded in both languages', async () => {
-  process.env.IP = '127.0.0.1';
-  const { store, service } = setup();
-  const created = await service.create(project);
-  await waitUntilSettled(store, created.id);
-  const report = await store.getReport(created.id);
-  assert.ok(report);
-  const zh = report.translations?.zh;
-  for (const key of ['architecture', 'flows', 'setup'] as const) {
-    assert.ok((report.sections[key].reason ?? '').length > 0, key);
-    assert.doesNotMatch(report.sections[key].reason as string, CJK);
-    assert.match(zh?.reasons[key] ?? '', CJK, key);
-  }
-  // No model: nothing was sent anywhere for the second language either.
-  assert.equal(zh?.run, undefined);
-  assert.equal(zh?.untranslated, 0);
-});
-
-test('a translation that drops code or is not in the language asked for is not used; the text is shown as written', async () => {
-  process.env.IP = '127.0.0.1';
-  const answers: unknown[] = [];
-  const runner = new ScriptedRunner(
-    async (call) => {
-      await call(submitClaims, {
-        claims: [{ ...componentA, text: 'Exports `a`, built from `b`.' }, componentB, aImportsB],
-      });
-      return { runId: 'run-42' };
-    },
-    true,
-    async () => ({}),
-    async (items, submit) => {
-      answers.push(
-        await submit({
-          items: items.map((item) => {
-            if (item.id === 'arch:a') return { id: item.id, label: '模块 A', text: '导出 a，由 b 构建。' }; // the code is gone
-            if (item.id === 'arch:b') return { id: item.id, label: 'Module B', text: 'Exports b.' }; // not translated
-            return inChinese(item);
-          }),
-        }),
-      );
-      answers.push(await submit({ items: [{ id: 'arch:made-up', text: '凭空出现的结论。' }] }));
-      return {};
-    },
-  );
-  const { store, service } = setup({}, runner);
-  const created = await service.create(project);
-  const settled = await waitUntilSettled(store, created.id);
-  // The report is complete without the translation.
-  assert.equal(settled.status, 'done');
-  assert.equal(settled.progress?.find((stage) => stage.key === 'translate')?.state, 'failed');
-
-  const first = answers[0] as { accepted: string[]; rejected: { id: string; reason: string }[]; remaining: number };
-  assert.deepEqual(first.accepted, ['arch:a-b']);
-  assert.deepEqual(first.rejected.map((entry) => entry.id), ['arch:a', 'arch:b']);
-  assert.match(first.rejected[0]?.reason ?? '', /`a`/);
-  assert.equal(first.remaining, 2);
-  // A translation cannot add a claim to the report.
-  assert.deepEqual((answers[1] as { accepted: string[] }).accepted, []);
-
-  const report = await store.getReport(created.id);
-  const zh = report?.translations?.zh;
-  assert.equal(zh?.claims['arch:a'], undefined);
-  assert.equal(zh?.claims['arch:b'], undefined);
-  assert.equal(zh?.claims['arch:made-up'], undefined);
-  assert.ok(zh?.claims['arch:a-b']);
-  assert.equal(zh?.untranslated, 2);
-  // The claims themselves are all still there, in the language they were written in.
-  assert.equal(report?.stats.claims.inferred, 3);
-  assert.equal(report?.claims.find((claim) => claim.id === 'arch:a')?.text, 'Exports `a`, built from `b`.');
-});
-
-test('a translator that fails leaves the report as it was', async () => {
-  process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(
-    async (call) => {
-      await call(submitClaims, { claims: [componentA, componentB, aImportsB] });
-      return { runId: 'run-42' };
-    },
-    true,
-    async () => ({}),
-    async () => {
-      throw new Error('the model service fell over');
-    },
-  );
-  const { store, service } = setup({}, runner);
-  const created = await service.create(project);
-  const settled = await waitUntilSettled(store, created.id);
-  assert.equal(settled.status, 'done');
-  const report = await store.getReport(created.id);
-  assert.equal(report?.sections.architecture.status, 'ready');
-  assert.equal(report?.translations?.zh?.untranslated, 3);
-  // What code writes is there all the same.
-  const staticClaim = report?.claims.find((claim) => claim.source === 'static');
-  assert.match(report?.translations?.zh?.claims[staticClaim?.id ?? ''] ?? '', CJK);
-});
-
-test('the translation skill does nothing for another agent or outside a translation', async () => {
-  process.env.IP = '127.0.0.1';
-  let answer: unknown;
-  const runner = new ScriptedRunner(async (call) => {
-    answer = await call(submitTranslations as typeof readFile, { items: [{ id: 'arch:a', text: '中文' }] });
-    await call(submitClaims, { claims: [componentA] });
-    return { runId: 'run-42' };
+  const dir = await fs.mkdtemp(path.join(tmp, 'partial-'));
+  await fs.writeFile(path.join(dir, 'README.md'), '# Project conventions\n');
+  let status: string | undefined;
+  const runner = new ScriptedRunner(async (request) => {
+    if (request.agent === 'project-analyzer') {
+      status = (await store.getReport(String(request.context.analysisId)))?.sections.conventions.status;
+    }
   });
-  const { store, service } = setup({}, runner);
-  const created = await service.create(project);
+  const { service, store } = setup({}, runner);
+  const created = await service.create(dir);
   await waitUntilSettled(store, created.id);
-  assert.ok((answer as { error?: string }).error);
+  assert.equal(status, 'ready');
 });
 
-test('a report written in one language can be given the other: only texts are added', async () => {
+async function translateItems(request: AgentRunRequest) {
+  const items = JSON.parse(request.input.split('\n\n')[1]) as { id: string; label?: string; text: string }[];
+  await submitTranslations.execute({
+    items: items.map(({ id, label, text }) => ({ id, label: label && '译·' + label, text: '译文·' + text })),
+  }, skillContext(request));
+}
+
+test('translation adds knowledge, relation notes and domain names without replacing evidence', async () => {
+  const { report } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent === 'translator') return translateItems(request);
+    if (request.agent === 'project-analyzer') {
+      await submit(request, [{ ...item('overview'), domain: 'Accounts' }, item('onboarding')], [
+        { id: 'next', type: 'related_to', fromId: 'overview', toId: 'onboarding', note: 'Next part' },
+      ]);
+    }
+  }));
+  assert.equal(report.translations?.zh?.knowledge['proj-overview'].title, '译·Module A');
+  assert.equal(report.translations?.zh?.relations['proj-next'], '译文·Next part');
+  assert.equal(report.translations?.zh?.domains.Accounts, '译文·Accounts');
+  assert.equal(report.knowledge[0].description, item('overview').description);
+  assert.deepEqual(report.sections.overview.knowledgeIds, ['proj-overview']);
+});
+
+test('invalid translations and submissions from non-translators are refused', async () => {
+  const translation = { items: [{ id: 'k:proj-overview', text: '缺少代码', label: '概要' }] };
+  let answer: unknown;
+  const { report } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent === 'project-analyzer') {
+      answer = await submitTranslations.execute(translation, skillContext(request));
+      await submit(request, [item('overview')]);
+    }
+    if (request.agent === 'translator') await submitTranslations.execute(translation, skillContext(request));
+  }));
+  assert.ok((answer as { error?: string }).error);
+  assert.equal(report.translations, undefined);
+  assert.equal(report.knowledge[0].description, item('overview').description);
+});
+
+test('failed translation can be retried once, even with simultaneous requests', async () => {
+  let translations = 0;
+  const { service, store, report } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent === 'project-analyzer') await submit(request, [item('overview')]);
+    if (request.agent === 'translator') {
+      if (++translations === 1) return { ended: 'error', error: 'offline' };
+      await translateItems(request);
+    }
+  }));
+  assert.equal(report.translations, undefined);
+  const [first, duplicate] = await Promise.all([service.translate(report.id), service.translate(report.id)]);
+  assert.equal(duplicate, null);
+  assert.equal(first?.translated, 1);
+  assert.equal((await service.translate(report.id))?.translated, 0);
+  assert.equal(translations, 2);
+  const updated = await store.getReport(report.id);
+  assert.deepEqual(updated?.knowledge, report.knowledge);
+  assert.match(updated?.translations?.zh?.knowledge['proj-overview'].description ?? '', /译文/);
+});
+
+test('knowledge citations respect configured line and non-blank quote limits', async () => {
+  const { report } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent !== 'project-analyzer') return;
+    const base = item('overview');
+    await submit(request, [
+      { ...base, id: 'long', evidence: [{ ...base.evidence[0], startLine: 1 }] },
+      { ...base, id: 'short', evidence: [{ ...base.evidence[0], snippet: 'export const' }] },
+      { ...base, id: 'valid' },
+    ]);
+  }), { agents: { evidence: { maxLines: 1, minQuoteChars: 12 } } });
+  assert.deepEqual(report.sections.overview.knowledgeIds, ['proj-valid']);
+  assert.equal(report.stats.rejected, 2);
+});
+
+test('a rejected knowledge id cannot bypass the configured retry limit', async () => {
+  const { report } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent !== 'project-analyzer') return;
+    const base = item('overview');
+    await submit(request, [{ ...base, evidence: [] }]);
+    await submit(request, [base, item('overview', 'other')]);
+  }), { agents: { submissions: { maxAttempts: 1 } } });
+  assert.deepEqual(report.sections.overview.knowledgeIds, ['proj-other']);
+  assert.equal(report.stats.rejected, 2);
+});
+
+test('a translator cannot write knowledge and the session is closed after success', async () => {
+  let answer: unknown;
+  const { report } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent === 'project-analyzer') {
+      answer = await submit({ ...request, agent: 'translator' }, [item('overview')]);
+    }
+  }));
+  assert.ok((answer as { error?: string }).error);
+  assert.deepEqual(report.knowledge, []);
+  assert.throws(() => sessionOf({ context: runContextFor(report.id) }), /only works during/);
+});
+
+test('a failed domain task cannot block the later module task of the same agent', async () => {
+  const { report, settled } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.input.startsWith('Write the domain part')) return { ended: 'error', error: 'offline' };
+    if (request.input.startsWith('Write the module part')) await submit(request, [item('module')]);
+  }));
+  assert.match(report.sections.domainMap.reason ?? '', /offline/);
+  assert.deepEqual(report.sections.modules.knowledgeIds, ['dom-module']);
+  assert.equal(settled.progress?.find((stage) => stage.key === 'domains')?.state, 'failed');
+  assert.equal(settled.progress?.find((stage) => stage.key === 'knowledge')?.state, 'done');
+});
+
+test('parallel tasks of the rule agent do not duplicate scenarios, data, interfaces or links', async () => {
+  const { report } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.input.startsWith('Write the scenarios')) await submit(request, [item('business_scenario')]);
+    if (request.input.startsWith('Write the data')) {
+      await submit(request, [item('data_entity'), item('api')], [
+        { id: 'uses', type: 'depends_on', fromId: 'api', toId: 'data_entity' },
+      ]);
+    }
+  }));
+  assert.deepEqual(report.sections.scenarios.knowledgeIds, ['rule-business_scenario']);
+  assert.deepEqual(report.sections.dataApi.knowledgeIds.sort(), ['rule-api', 'rule-data_entity']);
+  assert.deepEqual(report.sections.dataApi.relationIds, ['rule-uses']);
+  assert.equal(report.stats.knowledge.inferred, 3);
+});
+
+test('a run cut short without a run id can still be replayed', async () => {
+  const { report, store, dataDir } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent !== 'project-analyzer') return;
+    return { ended: 'max-iterations', record: { agentName: request.agent, input: request.input, steps: [] } };
+  }));
+  assert.match(report.sections.overview.reason ?? '', /used up its steps/);
+  const [file] = await fs.readdir(path.join(dataDir, 'analyses', report.id, 'runs'));
+  assert.match(file, /^cut-.+\.json$/);
+  assert.equal((await store.getRun(report.id, file.slice(0, -5)))?.agentName, 'project-analyzer');
+});
+
+test('a report cannot be translated during analysis', async () => {
   process.env.IP = '127.0.0.1';
-  const runner = new ScriptedRunner(
-    async (call) => {
-      await call(submitClaims, { claims: [componentA, componentB, aImportsB] });
-      return { runId: 'run-42', usage: { inputTokens: 900, outputTokens: 100, totalTokens: 1000 } };
-    },
-    true,
-    async () => ({}),
-    async (items, submit) => {
-      await submit({ items: items.map(inChinese) });
-      return { usage: { inputTokens: 40, outputTokens: 20, totalTokens: 60 } };
-    },
-  );
-  const { store, service } = setup({}, runner);
+  let result: unknown;
+  const runner = new ScriptedRunner(async (request) => {
+    if (request.agent === 'project-analyzer') result = await service.translate(String(request.context.analysisId));
+  });
+  const { service, store } = setup({}, runner);
   const created = await service.create(project);
   await waitUntilSettled(store, created.id);
+  assert.equal(result, null);
+});
 
-  // As a report from before there were two languages.
-  const old = await store.getReport(created.id);
-  assert.ok(old);
-  delete old.translations;
-  old.stats.usage = { inputTokens: 900, outputTokens: 100, totalTokens: 1000 };
-  await store.saveReport(old);
-  const before = JSON.parse(JSON.stringify(old)) as typeof old;
-
-  const result = await service.addSecondLanguage(created.id);
-  assert.equal(result.language, 'zh');
-  assert.equal(result.translated, 3);
-  assert.equal(result.untranslated, 0);
-
-  const report = await store.getReport(created.id);
-  assert.ok(report);
-  const zh = report.translations?.zh;
-  for (const claim of report.claims) {
-    assert.match(zh?.claims[claim.id] ?? '', CJK, claim.id);
-  }
-  assert.equal(zh?.labels['arch:a'], '译·Module A');
-  // The flow tracer found nothing; that reason is a fixed sentence and is said again in Chinese.
-  assert.match(zh?.reasons.flows ?? '', CJK);
-  // The cost of the translation is added to what the report had used.
-  assert.deepEqual(report.stats.usage, { inputTokens: 940, outputTokens: 120, totalTokens: 1060 });
-  // Nothing else changed.
-  const { translations: _added, stats, ...rest } = report;
-  const { translations: _none, stats: statsBefore, ...restBefore } = before;
-  assert.deepEqual(rest, restBefore);
-  assert.deepEqual({ ...stats, usage: undefined }, { ...statsBefore, usage: undefined });
-
-  // Asked again, there is nothing left for a model to do.
-  const calls = runner.requests.length;
-  const again = await service.addSecondLanguage(created.id);
-  assert.equal(again.translated, 0);
-  assert.equal(again.untranslated, 0);
-  assert.equal(runner.requests.length, calls);
-
-  await rejectsWith(service.addSecondLanguage('20260101-000000-abcdef'), 'INVALID_INPUT');
+test('new reports replace the same category without duplicating earlier knowledge', async () => {
+  let id = 'first';
+  const { service, store, report } = await analyze(new ScriptedRunner(async (request) => {
+    if (request.agent === 'project-analyzer') await submit(request, [item('overview', id)]);
+  }));
+  id = 'second';
+  const next = await service.create(project);
+  await waitUntilSettled(store, next.id);
+  assert.deepEqual((await store.getReport(next.id))?.sections.overview.knowledgeIds, ['proj-second']);
+  assert.deepEqual(report.sections.overview.knowledgeIds, ['proj-first']);
 });

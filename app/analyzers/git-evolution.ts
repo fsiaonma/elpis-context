@@ -1,77 +1,40 @@
-import { execFile } from 'child_process';
 import { realpath } from 'fs/promises';
-import * as path from 'path';
-import { promisify } from 'util';
 import type { KnowledgeItem } from '../context/knowledge-types';
+import { gitText, runGit } from '../repo/git';
 import type { SnapshotReader } from '../repo/snapshot-reader';
-
-const exec = promisify(execFile);
 
 const MAX_COMMITS = 25;
 
-async function firstChangedFile(snapshotDir: string, hash: string): Promise<string | undefined> {
-  try {
-    const { stdout } = await exec('git', ['show', '--pretty=format:', '--name-only', hash], {
-      cwd: snapshotDir,
-      maxBuffer: 512 * 1024,
-    });
-    return stdout
-      .split('\n')
-      .map((line) => line.trim())
-      .find((line) => line.length > 0 && !line.includes('..'));
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * True when `snapshotDir` holds a git repository of its own. A snapshot without
- * one may lie inside another repository (this tool's own checkout): `git log`
- * would then report that repository's commits as the history of the analysed one.
- */
-async function hasOwnHistory(snapshotDir: string): Promise<boolean> {
-  try {
-    const { stdout } = await exec('git', ['rev-parse', '--show-toplevel'], { cwd: snapshotDir });
-    const top = await realpath(stdout.trim());
-    const own = await realpath(snapshotDir);
-    return top === own || top.startsWith(own + path.sep);
-  } catch {
-    return false;
-  }
-}
-
-/** Git history summaries with evidence tied to a file touched in each commit. */
+/** Read only history belonging to this snapshot, never that of a parent checkout. */
 export async function extractGitEvolution(
-  snapshotDir: string,
+  workDir: string,
   snapshot: SnapshotReader,
-  analysisId: string,
+  _analysisId: string,
   language: 'en' | 'zh' = 'en',
+  signal?: AbortSignal,
 ): Promise<KnowledgeItem[]> {
+  const commit = snapshot.manifest.commit;
+  if (!commit) return [];
   const now = new Date().toISOString();
-  const prefix = `evo-${analysisId.slice(0, 8)}`;
-  if (!(await hasOwnHistory(snapshotDir))) {
-    return [];
-  }
+  const options = { cwd: workDir, signal, timeoutMs: 10_000, maxStdoutBytes: 2 * 1024 * 1024 };
   try {
-    const { stdout } = await exec(
-      'git',
-      ['log', `--max-count=${MAX_COMMITS}`, '--pretty=format:%H|%s|%an|%ad', '--date=short'],
-      { cwd: snapshotDir, maxBuffer: 2 * 1024 * 1024 },
+    const root = await gitText(['rev-parse', '--show-toplevel'], options);
+    if (await realpath(root) !== await realpath(workDir)) return [];
+    const stdout = await gitText(
+      ['log', '--no-show-signature', '--no-notes', `--max-count=${MAX_COMMITS}`, '--format=%H%x00%s%x00%an%x00%as', commit, '--'],
+      options,
     );
     const items: KnowledgeItem[] = [];
-    let index = 0;
-    for (const line of stdout.split('\n').filter(Boolean)) {
-      const [hash, subject, author, date] = line.split('|');
-      if (!hash || !subject) {
-        continue;
-      }
-      const touched = await firstChangedFile(snapshotDir, hash);
-      if (!touched || !snapshot.file(touched)) {
-        continue;
-      }
-      index += 1;
-      const lines = await snapshot.readLines(touched);
-      const snippet = lines[0] ?? subject;
+    for (const line of stdout.split('\n')) {
+      const [hash, subject, author, date] = line.split('\0');
+      if (!hash || !subject) continue;
+      const names = await runGit(
+        ['show', '--no-show-signature', '--no-notes', '--no-ext-diff', '--no-textconv', '--format=', '--name-only', '-z', hash, '--'],
+        { ...options, maxStdoutBytes: 512 * 1024 },
+      );
+      const touched = names.toString('utf8').split('\0').find((name) => (snapshot.file(name)?.lines ?? 0) > 0);
+      if (!touched) continue;
+      const [snippet] = await snapshot.readLines(touched);
       items.push({
         id: `evo-commit-${hash.slice(0, 10)}`,
         title: subject.slice(0, 120),
@@ -100,6 +63,7 @@ export async function extractGitEvolution(
     }
     return items;
   } catch {
+    signal?.throwIfAborted();
     return [];
   }
 }

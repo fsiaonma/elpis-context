@@ -16,3 +16,7 @@
 ### 仅升级依赖的提交复验
 
 上述 229 项通过来自含本地业务改动的工作区。以 `9336fc18ee` 为基线，仅替换依赖与锁文件后，`npm ci` 和 `npm run build` 通过。原有 `npm test` 在新旧版本均只执行 1 项，未运行 TypeScript 用例。单独借用工作区的 `tsconfig.test.json` 编译基线测试，两版均产生 132 条完全相同的 TypeScript 诊断。测试修复与业务改动另行处理，不属于本次依赖提交。
+
+### 后续回归修复 · 2026-12-22
+
+以 `cd97299` 为基线，排除 PDF 和画廊改动。独立编译测试到 `dist-test`，按 Context 的报告与分析流程更新旧用例。首次在没有 `dist` 的副本执行 `npm test` 时，`context-fixture.test.js` 仍依赖生产产物，改为读取本轮测试产物后，226 项通过、0 失败、2 项 Windows 专用测试跳过。随后 `npm run build:web` 和 `npm run build:modules` 均通过。

@@ -2,11 +2,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { promises: fs } = require('fs');
 const path = require('path');
-const { openSnapshot } = require('../dist/repo/snapshot-reader');
-const { createSnapshot } = require('../dist/repo/snapshot');
-const { extractConventionHints } = require('../dist/analyzers/conventions');
-const { assignKnowledgeToSections } = require('../dist/knowledge/assemble-sections');
-const { createContextReport } = require('../dist/context/report');
+const { openSnapshot } = require('../dist-test/repo/snapshot-reader');
+const { createSnapshot } = require('../dist-test/repo/snapshot');
+const { extractConventionHints } = require('../dist-test/analyzers/conventions');
+const { assignKnowledgeToSections } = require('../dist-test/knowledge/assemble-sections');
+const { createContextReport } = require('../dist-test/context/report');
 
 const FIXTURE = path.resolve(__dirname, '../fixtures/ecommerce-shop');
 

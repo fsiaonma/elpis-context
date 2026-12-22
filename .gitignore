@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/dist-test/
 app/public/dist/
 logs/
 *.log
@@ -20,4 +21,6 @@ sdd/docs/
 .cursor
 # 上一个项目留下的 MCP 包和规格文档，尚未改写为 Elpis Context，暂不发布
 /mcp/
-/sdd/
+/sdd/*
+!/sdd/part2-regression/
+!/sdd/upgrade-elpis-2.2.0/

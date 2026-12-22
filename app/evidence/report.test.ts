@@ -61,7 +61,7 @@ test('a file that is not a report of this schema version is refused', () => {
   assert.throws(() => parseReport({ ...report, schemaVersion: undefined }), /schemaVersion is missing/);
   assert.throws(
     () => parseReport({ ...report, schemaVersion: 2 }),
-    /uses schema version 2; this version of elpis-repomap reads version 1/,
+    { name: 'ReportFormatError', message: /uses schema version 2; this version of Elpis Context reads version 1/ },
   );
   assert.throws(() => parseReport({ ...report, schemaVersion: '1' }), ReportFormatError);
 });

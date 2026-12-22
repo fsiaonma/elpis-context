@@ -72,6 +72,12 @@ function serialize(analysis: StaticAnalysis): string {
   return `${JSON.stringify(analysis, null, 2)}\n`;
 }
 
+test('Go dependency sources in vendor are excluded before static analysis', async () => {
+  const vendored = 'vendor/github.com/gin-gonic/gin/gin.go';
+  await fs.access(path.join(fixturesDir, 'go-app', vendored));
+  assert.equal((await snapshotOf('go-app')).file(vendored), undefined);
+});
+
 for (const name of FIXTURES) {
   test(`${name}: the output equals fixtures/expected/${name}.json`, async () => {
     const actual = serialize(await runStaticAnalysis(await snapshotOf(name), 'en'));

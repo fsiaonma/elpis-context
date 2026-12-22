@@ -1,11 +1,10 @@
 import type { KnowledgeEvidence, KnowledgeItem, KnowledgeSourceType } from '../context/knowledge-types';
+import { DEFAULT_EVIDENCE_LIMITS, type EvidenceLimits } from '../evidence/validator';
 import type { SnapshotReader } from '../repo/snapshot-reader';
 import { normalizeRepoPath } from '../inference/paths';
 
-const MAX_EVIDENCE_LINES = 40;
-const MIN_QUOTE_CHARS = 8;
-
 export interface ValidateOptions {
+  evidence?: Partial<EvidenceLimits>;
   allowedSourceTypes?: readonly KnowledgeSourceType[];
   existingIds?: Set<string>;
   runId?: string;
@@ -32,6 +31,7 @@ async function checkEvidence(
   evidence: KnowledgeEvidence,
   snapshot: SnapshotReader,
   quoteRequired: boolean,
+  limits: EvidenceLimits,
 ): Promise<string[]> {
   const problems: string[] = [];
   const normalized = normalizeRepoPath(evidence.file);
@@ -64,13 +64,13 @@ async function checkEvidence(
   const lines = allLines.slice(evidence.startLine - 1, evidence.endLine);
   if (lines.length === 0 || evidence.endLine > allLines.length) {
     problems.push('line range out of bounds.');
-  } else if (lineCount(evidence) > MAX_EVIDENCE_LINES) {
-    problems.push(`evidence spans too many lines (max ${MAX_EVIDENCE_LINES}).`);
+  } else if (lineCount(evidence) > limits.maxLines) {
+    problems.push(`evidence spans too many lines (max ${limits.maxLines}).`);
   } else if (evidence.snippet !== undefined) {
     const haystack = lines.join('\n');
     const needle = evidence.snippet.replace(/\r\n/g, '\n').trim();
-    if (strict && needle.length < MIN_QUOTE_CHARS) {
-      problems.push(`snippet too short (min ${MIN_QUOTE_CHARS} non-space chars).`);
+    if (strict && needle.replace(/\s/g, '').length < limits.minQuoteChars) {
+      problems.push(`snippet too short (min ${limits.minQuoteChars} non-space chars).`);
     } else if (!haystack.includes(needle) && !haystack.replace(/\s+/g, ' ').includes(needle.replace(/\s+/g, ' '))) {
       problems.push(`snippet does not match lines ${evidence.startLine}-${evidence.endLine} of ${file}. Copy it from what read-file returned.`);
     }
@@ -85,6 +85,7 @@ export async function validateKnowledgeBatch(
   snapshot: SnapshotReader,
   options: ValidateOptions = {},
 ): Promise<ValidatedKnowledge> {
+  const limits = { ...DEFAULT_EVIDENCE_LIMITS, ...options.evidence };
   const allowed = options.allowedSourceTypes ?? ['documented', 'static', 'inferred'];
   const existing = options.existingIds ?? new Set<string>();
   const accepted: KnowledgeItem[] = [];
@@ -105,7 +106,7 @@ export async function validateKnowledgeBatch(
       reasons.push('inferred knowledge cannot be marked verified.');
     }
     for (const ev of item.evidence ?? []) {
-      reasons.push(...(await checkEvidence(ev, snapshot, options.quoteRequired === true)));
+      reasons.push(...(await checkEvidence(ev, snapshot, options.quoteRequired === true, limits)));
     }
     if (reasons.length) {
       rejected.push({ item, reasons });

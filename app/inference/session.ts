@@ -76,7 +76,11 @@ export class AnalysisSession {
     }
     let submissions = this.knowledgeByAgent.get(agentName);
     if (!submissions) {
-      submissions = new KnowledgeSubmissions(target.idPrefix, this.snapshot, this.knowledgeIds);
+      submissions = new KnowledgeSubmissions(
+        target.idPrefix, this.snapshot, this.knowledgeIds,
+        this.init.submissions?.maxAttempts,
+        this.init.evidence,
+      );
       this.knowledgeByAgent.set(agentName, submissions);
     }
     return submissions;

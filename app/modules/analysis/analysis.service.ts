@@ -16,7 +16,7 @@ import { RepoError } from '../../repo/errors';
 import { createSnapshot, SnapshotLimits } from '../../repo/snapshot';
 import { openSnapshot, SnapshotReader } from '../../repo/snapshot-reader';
 import { assertLocalPathAllowed, parseRepoInput, RepoSource } from '../../repo/source';
-import { AgentRunner, AgentRunOutcome } from './agent-runner';
+import { AgentRunner, AgentRunOutcome, describeRunError } from './agent-runner';
 import { AnalysisMeta, AnalysisStore } from './analysis.store';
 import { ProgressHub, StageActivity, StageKey, StageState } from './progress';
 
@@ -94,6 +94,7 @@ const KNOWLEDGE_TASKS: readonly KnowledgeTask[] = [
 
 /** Model runs that go on at the same time. */
 const AGENT_CONCURRENCY = 3;
+const NO_MODEL = 'No model is configured (ai.llm in config/config.local.js).';
 
 /** Why a run left its part empty, by the way it ended. */
 function endReason(outcome: AgentRunOutcome, agent: string): string {
@@ -190,6 +191,12 @@ function mergePriorKnowledge(report: ContextReport, prior: ContextReport, snapsh
   }
 }
 
+function keepLinkedRelations(report: ContextReport): void {
+  const known = new Set(report.knowledge.map((item) => item.id));
+  report.relations = report.relations.filter((rel) =>
+    known.has(rel.fromId) && known.has(rel.toId) && rel.fromId !== rel.toId);
+}
+
 @Injectable()
 export class AnalysisService implements OnModuleInit {
   private readonly logger = new Logger(AnalysisService.name);
@@ -282,9 +289,11 @@ export class AnalysisService implements OnModuleInit {
 
     let report: ContextReport | undefined;
     let snapshot: SnapshotReader | undefined;
+    let evolution: KnowledgeItem[] = [];
     const snapshotDir = this.store.snapshotDir(meta.id);
 
     const enter = async (key: StageKey): Promise<void> => {
+      control.signal.throwIfAborted();
       current = key;
       await control.stage(key, 'running');
     };
@@ -296,6 +305,10 @@ export class AnalysisService implements OnModuleInit {
         limits: this.limits(),
         cloneTimeoutMs: positiveNumber(this.config().cloneTimeoutMs, FALLBACK_CLONE_TIMEOUT_MS),
         githubToken: this.githubToken(),
+        onGitSnapshot: async (workDir) => {
+          snapshot = await openSnapshot(snapshotDir);
+          evolution = await extractGitEvolution(workDir, snapshot, meta.id, meta.language, control.signal);
+        },
         signal: control.signal,
       });
       control.signal.throwIfAborted();
@@ -309,7 +322,7 @@ export class AnalysisService implements OnModuleInit {
         ...(priorId ? { baseCommit: (await this.store.get(priorId))?.commit ?? undefined } : {}),
       });
 
-      snapshot = await openSnapshot(snapshotDir);
+      snapshot ??= await openSnapshot(snapshotDir);
       await control.stage('fetch', 'done');
 
       await enter('scan');
@@ -324,43 +337,57 @@ export class AnalysisService implements OnModuleInit {
       });
       report.knowledge.push(...convOk);
       report.rejected.push(...convBad.map((r) => ({ id: r.item?.id, reasons: r.reasons })));
+      assignKnowledgeToSections(report);
       await this.store.saveReport(report);
       await control.stage('collect', 'done');
 
-      const settings = (this.config().agents ?? {}) as AgentSettings;
-      const session = openSession({
-        analysisId: report.id,
-        snapshot,
-        language: meta.language,
-        facts: buildStaticFacts(staticAnalysis, snapshot),
-        reading: settings.reading,
-        evidence: settings.evidence,
-        submissions: settings.submissions,
-        existingKnowledgeIds: report.knowledge.map((k) => k.id),
-      });
-
-      await enter('domains');
       const failures = new Map<ContextSectionKey, string>();
-      await this.runKnowledgeTask(report, session, control, DOMAIN_TASK, 'domains', failures);
-      await control.stage('domains', 'done');
+      const runner = this.agentRunner;
+      const skipped = new Set<ContextSectionKey>();
+      if (runner?.model().ready) {
+        const settings = (this.config().agents ?? {}) as AgentSettings;
+        const session = openSession({
+          analysisId: report.id,
+          snapshot,
+          language: meta.language,
+          facts: buildStaticFacts(staticAnalysis, snapshot),
+          reading: settings.reading,
+          evidence: settings.evidence,
+          submissions: settings.submissions,
+          existingKnowledgeIds: report.knowledge.map((k) => k.id),
+        });
 
-      await enter('knowledge');
-      const queue = [...KNOWLEDGE_TASKS];
-      const written = report;
-      const worker = async (): Promise<void> => {
-        for (let task = queue.shift(); task; task = queue.shift()) {
-          await this.runKnowledgeTask(written, session, control, task, 'knowledge', failures);
+        await enter('domains');
+        await this.runKnowledgeTask(runner, report, session, control, DOMAIN_TASK, 'domains', failures);
+        const domainFailure = failures.get('domainMap');
+        await control.stage('domains', domainFailure ? 'failed' : 'done', domainFailure);
+
+        await enter('knowledge');
+        const queue = [...KNOWLEDGE_TASKS];
+        const written = report;
+        const worker = async (): Promise<void> => {
+          for (let task = queue.shift(); task; task = queue.shift()) {
+            await this.runKnowledgeTask(runner, written, session, control, task, 'knowledge', failures);
+          }
+        };
+        await Promise.all(Array.from({ length: AGENT_CONCURRENCY }, worker));
+        closeSession(report.id);
+        const failure = KNOWLEDGE_TASKS.flatMap((task) => task.sections)
+          .map((key) => failures.get(key))
+          .find(Boolean);
+        await control.stage('knowledge', failure ? 'failed' : 'done', failure);
+      } else {
+        await control.stage('domains', 'skipped', NO_MODEL);
+        await control.stage('knowledge', 'skipped', NO_MODEL);
+        for (const task of [DOMAIN_TASK, ...KNOWLEDGE_TASKS]) {
+          for (const key of task.sections) {
+            skipped.add(key);
+          }
         }
-      };
-      await Promise.all(Array.from({ length: AGENT_CONCURRENCY }, worker));
-      closeSession(report.id);
-      // An arrow needs both of its ends.
-      const known = new Set(report.knowledge.map((item) => item.id));
-      report.relations = report.relations.filter((rel) => known.has(rel.fromId) && known.has(rel.toId) && rel.fromId !== rel.toId);
-      await control.stage('knowledge', 'done');
+      }
+      keepLinkedRelations(report);
 
       await enter('evidence');
-      const evolution = await extractGitEvolution(snapshotDir, snapshot, meta.id, meta.language);
       const { accepted: evoOk, rejected: evoBad } = await validateKnowledgeBatch(evolution, snapshot, {
         existingIds: new Set(report.knowledge.map((k) => k.id)),
       });
@@ -380,7 +407,8 @@ export class AnalysisService implements OnModuleInit {
       for (const key of Object.keys(report.sections) as ContextSectionKey[]) {
         if (report.sections[key].status === 'pending') {
           const failure = failures.get(key);
-          withhold(report, key, failure ? 'failed' : 'unavailable', failure ?? 'No knowledge was extracted for this section in this run.');
+          const reason = skipped.has(key) ? NO_MODEL : 'No knowledge was extracted for this section in this run.';
+          withhold(report, key, failure ? 'failed' : 'unavailable', failure ?? reason);
         }
       }
       await control.stage('report', 'done');
@@ -389,10 +417,12 @@ export class AnalysisService implements OnModuleInit {
       // The second language. A report that could not be translated is still a report.
       await this.translateReport(report, control.signal).catch((error) => {
         control.signal.throwIfAborted();
-        this.logger.warn(`Analysis ${meta.id}: the report was not translated: ${error instanceof Error ? error.message : String(error)}`);
+        this.logger.warn(`Analysis ${meta.id}: the report was not translated: ${describeRunError(error)}`);
       });
+      control.signal.throwIfAborted();
       recomputeStats(report, startedAt);
       await this.store.saveReport(report);
+      control.signal.throwIfAborted();
       await control.stage('assemble', 'done');
 
       await update({
@@ -408,11 +438,19 @@ export class AnalysisService implements OnModuleInit {
       this.progress.finish(meta.id, { status: 'done' });
     } catch (error) {
       if (control.signal.aborted) {
+        const progress = this.progress.stopRemaining(meta.id);
         if (report && snapshot) {
+          keepLinkedRelations(report);
+          assignKnowledgeToSections(report);
+          for (const key of Object.keys(report.sections) as ContextSectionKey[]) {
+            if (report.sections[key].status === 'pending') {
+              withhold(report, key, 'unavailable', 'The analysis was stopped before this section was ready.');
+            }
+          }
           recomputeStats(report, startedAt);
           await this.store.saveReport(report).catch(() => undefined);
         }
-        await update({ status: 'cancelled', updatedAt: new Date().toISOString() });
+        await update({ status: 'cancelled', progress });
         this.progress.finish(meta.id, { status: 'cancelled' });
         return;
       }
@@ -423,14 +461,17 @@ export class AnalysisService implements OnModuleInit {
       const failure = known
         ? { code: error.code, message: error.message }
         : { code: 'INTERNAL', message: 'Unexpected error. See the server log.' };
-      await update({ status: 'failed', error: failure });
+      const progress = this.progress.set(meta.id, current, 'failed', failure.message);
+      await update({ status: 'failed', error: failure, progress });
       this.progress.finish(meta.id, { status: 'failed', error: failure });
     } finally {
+      closeSession(meta.id);
       this.running.delete(meta.id);
     }
   }
 
   private async runKnowledgeTask(
+    runner: AgentRunner,
     report: ContextReport,
     session: AnalysisSession,
     control: RunControl,
@@ -438,30 +479,34 @@ export class AnalysisService implements OnModuleInit {
     stage: StageKey,
     failures: Map<ContextSectionKey, string>,
   ): Promise<void> {
-    const model = this.agentRunner?.model();
-    if (!this.agentRunner || !model?.ready) {
-      return;
-    }
     const { agent } = task;
     const settings = (this.config().agents ?? {}) as AgentSettings;
     const timeoutMs = positiveNumber(settings.timeoutMs, FALLBACK_AGENT_TIMEOUT_MS);
-    const outcome = await this.agentRunner.run({
-      agent,
-      input: agentTask(task, report),
-      context: runContextFor(report.id),
-      timeoutMs,
-      signal: control.signal,
-      onProgress: (progress) =>
-        control.activity({
-          stage,
-          modelCalls: progress.modelCalls,
-          skillCalls: progress.skillCalls,
-          action: progress.action,
-        }),
-    });
+    control.signal.throwIfAborted();
+    let outcome: AgentRunOutcome;
+    try {
+      outcome = await runner.run({
+        agent,
+        input: agentTask(task, report),
+        context: runContextFor(report.id),
+        timeoutMs,
+        signal: control.signal,
+        onProgress: (progress) =>
+          control.activity({
+            stage,
+            modelCalls: progress.modelCalls,
+            skillCalls: progress.skillCalls,
+            action: progress.action,
+          }),
+      });
+    } catch (error) {
+      control.signal.throwIfAborted();
+      outcome = { ended: 'error', error: describeRunError(error), durationMs: 0, modelCalls: 0, skillCalls: 0 };
+    }
     control.signal.throwIfAborted();
     const submissions = session.knowledgeOf(agent);
     if (submissions) {
+      report.rejected.push(...submissions.takeRejections());
       const existing = new Set(report.knowledge.map((k) => k.id));
       for (const item of submissions.getItems()) {
         if (!existing.has(item.id)) {
@@ -496,12 +541,12 @@ export class AnalysisService implements OnModuleInit {
     if (this.running.has(id) || this.translating.has(id)) {
       return null;
     }
-    const report = await this.store.getReport(id);
-    if (!report) {
-      return null;
-    }
     this.translating.add(id);
     try {
+      const report = await this.store.getReport(id);
+      if (!report) {
+        return null;
+      }
       const outcome = await this.translateReport(report);
       await this.store.saveReport(report);
       return outcome;
@@ -543,7 +588,7 @@ export class AnalysisService implements OnModuleInit {
     let failure: string | undefined;
     const model = this.agentRunner?.model();
     if (sources.length > 0 && !(this.agentRunner && model?.ready)) {
-      failure = 'No model is configured (ai.llm in config/config.local.js).';
+      failure = NO_MODEL;
     }
     if (sources.length > 0 && this.agentRunner && model?.ready) {
       const settings = (this.config().agents ?? {}) as AgentSettings;
@@ -560,6 +605,7 @@ export class AnalysisService implements OnModuleInit {
             timeoutMs,
             ...(signal ? { signal } : {}),
           });
+          signal?.throwIfAborted();
           if (outcome.ended !== 'completed') {
             this.logger.warn(`translator ended as ${outcome.ended}${outcome.error ? `: ${outcome.error}` : ''}`);
           }
